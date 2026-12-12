@@ -1,3 +1,24 @@
+## 0.3.5 — 2026-12-13
+
+贴着屏幕顶部叫不下来了，这是修这一条：macOS 0.3.5，Windows 未动，仍是 0.2.8。
+
+### 修复
+
+- **绳子叫不下来，或者降一下就缩。** 绳子降下来要过一道「那屏没开调度中心」的检查，这道检查原本只看一件事：Dock 名下有没有一个覆盖 90% 屏幕的窗口。macOS 15.7 上 Dock 平时就常驻一个铺满屏幕的背景窗（图层 20，名字就叫 `Dock`），于是这道检查恒为真——鼠标停到顶部中间毫无反应，菜单栏图标和快捷键能把绳子拉下来，但下一帧就被判定收回，看上去是「降了一点点又缩回去」。
+- 判定补上窗口图层：只有图层在 `0…19` 之间（真正打开调度中心时才出现的那批窗口，每块屏一个）才算数。常驻背景窗（图层 20）和壁纸（负图层）一律不算。
+- 这一条自 0.3.2 引入，0.3.2–0.3.4 都受影响；Dock 后台窗常驻的机器上，顶部唤出等于完全失效。
+
+### 说明
+
+- 判据是把调度中心打开、关掉各实测采样一次得出的：平时只有图层 20 那个窗，打开时才多出图层 18、每屏一个的无名窗口。
+- 新增 7 条单元测试盯住这条规则（常驻窗不算、图层 18/19 算、壁纸不算、细条不算、须整屏、90% 边界、无屏不算），全量 138 项通过。
+
+### English
+
+The line would not come down from the top of the screen on a machine whose Dock keeps a display-sized backdrop window (level 20, named "Dock") — which is what macOS 15.7 does. The "an overview is up" test looked at window size only, so it was true all the time: hovering did nothing, and the menu item and shortcut pulled the line down for a single frame before it was retracted.
+
+The test now also asks for the window level: only windows between levels 0 and 19 count (the ones Mission Control actually adds, one per display). The standing backdrop at level 20 and the wallpaper at a negative level do not. Introduced in 0.3.2; fixed in 0.3.5 for macOS. Windows is unchanged at 0.2.8.
+
 ## 0.3.4 — 2026-11-19
 
 绳子上的图可以左右拖着换位置了。两端一起：macOS 0.3.4，Windows 0.2.8。

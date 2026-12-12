@@ -40,9 +40,29 @@ enum Overview {
             .first?.processIdentifier
     }
 
-    /// A window the Dock owns that covers (very nearly) a whole screen. Its own
-    /// strip is a few dozen points tall and never qualifies; the overview, the
-    /// spaces bar and its backdrop cover the display exactly.
+    /// The window level the Dock parks its always-on backdrop at. It owns one of
+    /// these on every display all the time — named "Dock", exactly the size of
+    /// the display, on screen — so size alone proves nothing. Measured on
+    /// macOS 15.7 (24G419).
+    nonisolated static let backdropLevel = 20
+
+    /// Whether a window the Dock owns is one of the overview's.
+    ///
+    /// The level is what tells them apart. The Dock's standing backdrop sits at
+    /// `backdropLevel` whether or not anything is open, and the wallpaper is
+    /// just as large at a negative level; the overview's windows — the spaces
+    /// bar, the backdrop, the thumbnails' canvas — are drawn *below* that
+    /// backdrop and above the wallpaper, one per display. Checking size only,
+    /// as this did until 0.3.5, said "an overview is up" for good on a machine
+    /// with a visible Dock, and the line then never came down at all.
+    nonisolated static func isOverviewWindow(layer: Int, size: CGSize, screens: [CGSize]) -> Bool {
+        guard layer >= 0, layer < backdropLevel else { return false }
+        return screens.contains { size.width >= $0.width * 0.9 && size.height >= $0.height * 0.9 }
+    }
+
+    /// A window the Dock owns that is one of the overview's. Its own strip is a
+    /// few dozen points tall and never qualifies; the overview, the spaces bar
+    /// and its backdrop cover the display exactly.
     private static func coversAScreen(owner pid: pid_t?) -> Bool {
         guard let pid else { return false }
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
@@ -50,10 +70,12 @@ enum Overview {
         let screens = NSScreen.screens.map(\.frame.size)
         for window in windows {
             guard (window[kCGWindowOwnerPID as String] as? pid_t) == pid,
+                  let layer = window[kCGWindowLayer as String] as? Int,
                   let bounds = window[kCGWindowBounds as String] as? [String: Any],
                   let width = bounds["Width"] as? Double,
                   let height = bounds["Height"] as? Double else { continue }
-            if screens.contains(where: { width >= $0.width * 0.9 && height >= $0.height * 0.9 }) {
+            if isOverviewWindow(layer: layer, size: CGSize(width: width, height: height),
+                                screens: screens) {
                 return true
             }
         }

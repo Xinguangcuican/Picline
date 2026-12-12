@@ -34,7 +34,7 @@ Two platforms, the same set of gestures:
 | | macOS | Windows |
 | --- | --- | --- |
 | Lives in | Menu bar icon + a line at the top of the screen | Tray icon + a line at the top of the screen |
-| Installs as | `Picline-0.3.4.dmg`, dragged into Applications | A single exe, no installer |
+| Installs as | `Picline-0.3.5.dmg`, dragged into Applications | A single exe, no installer |
 | Add to selection | `Command` | `Ctrl` |
 | Interface languages | 11, switchable | Chinese |
 
@@ -66,8 +66,8 @@ Everything is on the [Releases](https://github.com/Xinguangcuican/Picline/releas
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| macOS | `Picline-0.3.4.dmg` | Universal binary: Apple silicon and Intel in one package |
-| macOS | `Picline-0.3.4.zip` | Same, for people who prefer a zip |
+| macOS | `Picline-0.3.5.dmg` | Universal binary: Apple silicon and Intel in one package |
+| macOS | `Picline-0.3.5.zip` | Same, for people who prefer a zip |
 | Windows x64 | `Picline-0.2.8-win-x64.exe` | Nearly every 64-bit Windows |
 | Windows ARM64 | `Picline-0.2.8-win-arm64.exe` | Snapdragon laptops and other ARM machines |
 | Windows | `Picline-0.2.8-win.zip` | Both exes and the readme |
@@ -80,7 +80,7 @@ Neither build is code signed. On macOS, allow it once in Privacy & Security. On 
 
 ## Install
 
-1. Open `Picline-0.3.4.dmg` and drag `Picline` into Applications.
+1. Open `Picline-0.3.5.dmg` and drag `Picline` into Applications.
 2. The first launch is blocked by Gatekeeper (no notarisation). Either allow it in System Settings → Privacy & Security, or run:
    `xattr -dr com.apple.quarantine /Applications/Picline.app`
 3. The menu bar icon appears. Tick "Hang copied images" in the menu to start collecting.
@@ -181,7 +181,7 @@ swift scripts/check-strings.swift   # 83 strings × 11 languages
 
 The Windows half has a repository of its own — [`Xinguangcuican/Picline-Windows`](https://github.com/Xinguangcuican/Picline-Windows) — where its history can be read on its own and where the Windows builds get their own releases. `windows/` here is a mirror of it.
 
-The two version numbers move independently: macOS is on **0.3.4**, Windows on **0.2.8**. Both moved this time for the same reason — a photo can be dragged sideways to another slot. The time before, macOS went it alone at 0.3.2 (Mission Control, narrower hover zone) and Windows stayed put, because nothing on its side had changed.
+The two version numbers move independently: macOS is on **0.3.5**, Windows on **0.2.8**. Only macOS moved this time: it fixes the line refusing to come down from the top of the screen. Windows has no such check, and nothing on that side changed. The last release where both moved was 0.3.4 / 0.2.8, for dragging a photo sideways to another slot.
 
 ## Install
 
@@ -277,6 +277,7 @@ The two builds are aligned item by item, but some gestures are native to one pla
 
 The full history is in [`CHANGELOG.md`](CHANGELOG.md) (Chinese).
 
+- **0.3.5 — 2026-12-13 (macOS only, Windows stays 0.2.8)** Fixes the line refusing to come down from the top of the screen. Coming down has to pass a check that the screen has no Mission Control overview on it, and that check only looked at window size: does the Dock own a window covering 90% of a display? On macOS 15.7 it always does — a standing backdrop at level 20, named "Dock" — so the check was true for good. Hovering did nothing, and the menu item or `⌃M` pulled the line down only to have it retracted on the next frame. The level is now part of the test: only windows between levels 0 and 19 count, which is what the overview actually adds, one per display. Introduced in 0.3.2; 0.3.2–0.3.4 are all affected.
 - **0.3.4 — 2026-11-19 (macOS) / 0.2.8 (Windows)** Photos on the line can be dragged sideways into another slot: the one under the pointer follows it, the others step aside, and the order is remembered. There is one rule — while the pointer is still over the line it is moving a photo; only once the pointer leaves is it a drag to another app. So sending one to a chat works exactly as before, and the photo stays on the line, ready to be sent to the next person too. A picked group moves together. Windows moves to 0.2.8.
 - **0.3.3 — 2026-11-19 (macOS) / 0.2.7 (Windows)** Pictures can be saved wherever you like: the menu's "Picture storage location" submenu picks a folder, a work folder or an external drive, and new pictures go there. Pictures already on the line stay exactly where they are — nothing is moved. The choice is remembered; an unplugged drive or a deleted folder falls back to the default so a picture still hangs. Windows moves to 0.2.7 with the same submenu and the same rules.
 - **0.3.2 — 2026-11-11 (macOS only, Windows stays 0.2.6)** The line no longer comes down inside Mission Control, App Exposé or Launchpad, where dragging a window to another desktop is the same held-button-crossing-the-top-edge gesture as carrying a picture up, and the drop belongs to the spaces bar rather than to the line. The hover zone also shrinks from the whole menu bar to a 320-point strip in the middle, wider than the notch, which hands the Apple menu, the app menus, Control Centre, the battery, Wi-Fi and the clock back to the system. Dragging a picture in still uses the full width.
@@ -316,6 +317,7 @@ Tendedero (Alejandro Buján, MIT)
       ├─ 0.3.2 (fix: no line inside Mission Control, App Exposé or Launchpad; change: the hover zone is the middle 320 points)
       ├─ 0.3.3 (new: pictures can be saved anywhere, including an external drive; existing cards stay put)
       ├─ 0.3.4 (new: drag a photo sideways to another slot; over the line it moves, off the line it is dragged away)
+      ├─ 0.3.5 (fix: the line would not come down from the top — the overview test now reads the window level, so the Dock's standing backdrop no longer counts)
       │
       └─ Picline for Windows: 0.1.0 → 0.2.8 (19th build)
             Rust + Win32, its own repository, the same gestures as macOS; 0.2.8 is the Windows half of 0.3.4
