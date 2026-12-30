@@ -65,10 +65,25 @@ final class UpstreamInteractionTests: XCTestCase {
         var discards = 0
         view.onPress = { _, _ in picks += 1 }
         view.onDiscard = { discards += 1 }
-        let corner = NSPoint(x: 10, y: 90)
+        // Top right: the way out moved there when preview took the corner.
+        let corner = NSPoint(x: 140, y: 90)
         view.mouseDown(with: try event(.leftMouseDown, at: corner))
         view.mouseUp(with: try event(.leftMouseUp, at: corner))
         XCTAssertEqual(discards, 1)
+        XCTAssertEqual(picks, 0)
+    }
+
+    func testPreviewCornerLooksWithoutPicking() throws {
+        let view = view()
+        var picks = 0
+        var previews = 0
+        view.onPress = { _, _ in picks += 1 }
+        view.onPreview = { previews += 1 }
+        // Top left: preview, the same look as the eye button draws.
+        let corner = NSPoint(x: 10, y: 90)
+        view.mouseDown(with: try event(.leftMouseDown, at: corner))
+        view.mouseUp(with: try event(.leftMouseUp, at: corner))
+        XCTAssertEqual(previews, 1)
         XCTAssertEqual(picks, 0)
     }
 
@@ -81,22 +96,23 @@ final class UpstreamInteractionTests: XCTestCase {
         XCTAssertEqual(settled, [false])
     }
 
-    /// A long press looks at the photo. The pick already happened on the way
-    /// down; what matters is that the long press still fires, and that letting
-    /// go says nothing was dragged.
-    func testLongPressLooksAtThePhoto() async throws {
+    /// Holding the button still is only a pick now: without the long-press
+    /// preview nothing fires while it stays down, and letting go settles as
+    /// an ordinary click.
+    func testHoldingStillIsOnlyAPick() async throws {
         let view = view()
         var picks = 0
-        var looks = 0
+        var pressChanges: [Bool] = []
         var settled: [Bool] = []
         view.onPress = { _, _ in picks += 1 }
-        view.onLongPress = { looks += 1 }
+        view.onPressChange = { pressChanges.append($0) }
         view.onSettle = { dragged in settled.append(dragged) }
         view.mouseDown(with: try event(.leftMouseDown))
         try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(pressChanges, [true])
         view.mouseUp(with: try event(.leftMouseUp))
-        XCTAssertEqual(looks, 1)
         XCTAssertEqual(picks, 1)
+        XCTAssertEqual(pressChanges, [true, false])
         XCTAssertEqual(settled, [false])
     }
 }

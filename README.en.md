@@ -34,7 +34,7 @@ Two platforms, the same set of gestures:
 | | macOS | Windows |
 | --- | --- | --- |
 | Lives in | Menu bar icon + a line at the top of the screen | Tray icon + a line at the top of the screen |
-| Installs as | `Picline-0.3.5.dmg`, dragged into Applications | A single exe, no installer |
+| Installs as | `Picline-0.3.6.dmg`, dragged into Applications | A single exe, no installer |
 | Add to selection | `Command` | `Ctrl` |
 | Interface languages | 11, switchable | Chinese |
 
@@ -66,11 +66,11 @@ Everything is on the [Releases](https://github.com/Xinguangcuican/Picline/releas
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| macOS | `Picline-0.3.5.dmg` | Universal binary: Apple silicon and Intel in one package |
-| macOS | `Picline-0.3.5.zip` | Same, for people who prefer a zip |
-| Windows x64 | `Picline-0.2.8-win-x64.exe` | Nearly every 64-bit Windows |
-| Windows ARM64 | `Picline-0.2.8-win-arm64.exe` | Snapdragon laptops and other ARM machines |
-| Windows | `Picline-0.2.8-win.zip` | Both exes and the readme |
+| macOS | `Picline-0.3.6.dmg` | Universal binary: Apple silicon and Intel in one package |
+| macOS | `Picline-0.3.6.zip` | Same, for people who prefer a zip |
+| Windows x64 | `Picline-0.2.9-win-x64.exe` | Nearly every 64-bit Windows |
+| Windows ARM64 | `Picline-0.2.9-win-arm64.exe` | Snapdragon laptops and other ARM machines |
+| Windows | `Picline-0.2.9-win.zip` | Both exes and the readme |
 
 Neither build is code signed. On macOS, allow it once in Privacy & Security. On Windows, SmartScreen asks for "More info → Run anyway".
 
@@ -80,7 +80,7 @@ Neither build is code signed. On macOS, allow it once in Privacy & Security. On 
 
 ## Install
 
-1. Open `Picline-0.3.5.dmg` and drag `Picline` into Applications.
+1. Open `Picline-0.3.6.dmg` and drag `Picline` into Applications.
 2. The first launch is blocked by Gatekeeper (no notarisation). Either allow it in System Settings → Privacy & Security, or run:
    `xattr -dr com.apple.quarantine /Applications/Picline.app`
 3. The menu bar icon appears. Tick "Hang copied images" in the menu to start collecting.
@@ -110,12 +110,13 @@ It comes down on whichever screen you touched the top of, drawn at that screen's
 | Drag a picked photo | The whole group travels: several pictures sent to a chat, several files copied into a folder | 0.2.6 |
 | Hold and drag sideways | Inside the line this moves that photo to another slot, the others stepping aside; only once the pointer leaves the line is it a drag to another app. The order is remembered | **0.3.4** |
 | Double click | Opens with the app chosen under "Double click opens with", system default by default | 0.1.9 |
-| Hold for 0.45 s, or force click | Quick Look, arrow keys page through the whole line | 0.2.1 |
+| Click the top-left preview button | Quick Look, arrow keys page through the whole line, without picking the photo first | **0.3.6** |
+| Force click | Quick Look, arrow keys page through the whole line (press-and-hold preview is gone) | 0.2.1; preview button and force click only as of **0.3.6** |
 | Middle button | Markup | 0.1.9 |
 | Drag into an app | It gets a copy; the photo stays on the line | 0.1.x |
 | Drag into a folder or the Desktop | The file goes there and leaves the line | 0.1.x |
 | Drag onto the Trash | Deleted | 0.1.x |
-| Click the corner cross | Takes down that one photo | 0.1.x |
+| Click the top-right cross | Takes down that one photo | 0.1.x; moved to the top right as of **0.3.6** |
 | Where the file goes | Screenshots this app made go to the Trash, recoverable; a photo hung from your own folder only leaves the line | 0.1.x; written down as of **0.3.0** |
 
 ## The right-click menu
@@ -177,15 +178,15 @@ swift scripts/check-strings.swift   # 83 strings × 11 languages
 
 # Windows
 
-> Every Windows release adds one to the last number, and carries into the middle one at 9 — `0.1.9` is followed by `0.2.0`, so nothing is ever as wide as `0.1.13`. Counting that way, this release is **0.2.8**; the four two-digit numbers before it (`0.1.10`–`0.1.13`) are `0.2.0`–`0.2.3`.
+> Every Windows release adds one to the last number, and carries into the middle one at 9 — `0.1.9` is followed by `0.2.0`, so nothing is ever as wide as `0.1.13`. Counting that way, this release is **0.2.9**; the four two-digit numbers before it (`0.1.10`–`0.1.13`) are `0.2.0`–`0.2.3`.
 
 The Windows half has a repository of its own — [`Xinguangcuican/Picline-Windows`](https://github.com/Xinguangcuican/Picline-Windows) — where its history can be read on its own and where the Windows builds get their own releases. `windows/` here is a mirror of it.
 
-The two version numbers move independently: macOS is on **0.3.5**, Windows on **0.2.8**. Only macOS moved this time: it fixes the line refusing to come down from the top of the screen. Windows has no such check, and nothing on that side changed. The last release where both moved was 0.3.4 / 0.2.8, for dragging a photo sideways to another slot.
+The two version numbers move independently: macOS is on **0.3.6**, Windows on **0.2.9**. Both moved this time for the same corner buttons: a preview button at the top left, the cross at the top right, and both lift with a deeper shadow under the pointer. On the Mac, press-and-hold preview is gone; double click still opens as before. Windows already previewed with a double click. The last release where both moved was 0.3.4 / 0.2.8, for dragging a photo sideways to another slot.
 
 ## Install
 
-1. Download `Picline-0.2.8-win-x64.exe` (most machines) or `Picline-0.2.8-win-arm64.exe` (ARM laptops).
+1. Download `Picline-0.2.9-win-x64.exe` (most machines) or `Picline-0.2.9-win-arm64.exe` (ARM laptops).
 2. Double-click it. Nothing is installed and no registry keys are written, apart from the optional Explorer right-click entry, which can be switched off and removes its own key.
 3. SmartScreen stops the first run (unsigned): More info → Run anyway.
 
@@ -209,8 +210,9 @@ The two version numbers move independently: macOS is on **0.3.5**, Windows on **
 | `Ctrl` + click | Adds or removes one | 0.1.5 |
 | Drag a picked card | The whole group travels; dropping it in a chat window sends them all | 0.1.5 |
 | Double click | Full screen preview: desktop dimmed, picture as large as possible, name and pixel size underneath | 0.1.5 |
+| Click the top-left preview button | The same full screen preview without selecting the card first | **0.2.9** |
 | Arrow keys in the preview | `←` `→` step through the line, `Home` / `End` jump to the ends, the caption reads "3 / 7 · name · size"; `Esc`, space or a click closes it | 0.2.3 |
-| Hover | A small cross appears in the corner; it takes that one card down | 0.1.3 |
+| Hover | A preview button appears at the top left and a small cross at the top right; both grow and deepen their shadow under the pointer. The eye opens the full screen preview, the cross takes that card down | 0.1.3; preview button **0.2.9** |
 | Drag a card out | Into WeChat or QQ to send it, onto the Desktop or a folder to keep a png | 0.1.4 |
 | Right-click | See below | 0.1.3 |
 
@@ -261,7 +263,7 @@ The two builds are aligned item by item, but some gestures are native to one pla
 | | macOS | Windows |
 | --- | --- | --- |
 | Double click | Opens the file in the default or chosen app | Full screen preview window |
-| Quick Look / Markup | Yes: hold or force click to look, middle button for Markup | Markup yes (right-click → "标记", through Paint, saved back to the file); Quick Look no, the double-click preview stands in |
+| Quick Look / Markup | Yes: top-left preview button or force click to look, middle button for Markup | Yes: top-left preview button to look (double click still opens the full screen preview); Markup yes (right-click → "标记", through Paint, saved back to the file) |
 | AirDrop | Yes | No; copy the picture and paste it, or drag the card out |
 | Add to selection | `Command` | `Ctrl` |
 | Reveal shortcut | Editable, default `⌃⌥T` (menu bar → Shortcut → Change Shortcut) | Editable, default `Ctrl + Alt + T` (tray → 快捷键：…, press the new combination) |
@@ -277,6 +279,7 @@ The two builds are aligned item by item, but some gestures are native to one pla
 
 The full history is in [`CHANGELOG.md`](CHANGELOG.md) (Chinese).
 
+- **0.3.6 — 2026-12-31 (macOS) / 0.2.9 (Windows)** The card's corner buttons moved: the top-left corner is now a **preview button** (an eye that opens Quick Look with one click, no need to pick the photo first), and the **cross moved to the top right**. Both buttons lift a little and deepen their shadow under the pointer. On the Mac, **press-and-hold preview is gone** (trackpad force click stays, so does middle-click Markup), and **double click still opens** the photo. Windows moves to 0.2.9 with the same corner buttons; double-click preview is unchanged.
 - **0.3.5 — 2026-12-13 (macOS only, Windows stays 0.2.8)** Fixes the line refusing to come down from the top of the screen. Coming down has to pass a check that the screen has no Mission Control overview on it, and that check only looked at window size: does the Dock own a window covering 90% of a display? On macOS 15.7 it always does — a standing backdrop at level 20, named "Dock" — so the check was true for good. Hovering did nothing, and the menu item or `⌃M` pulled the line down only to have it retracted on the next frame. The level is now part of the test: only windows between levels 0 and 19 count, which is what the overview actually adds, one per display. Introduced in 0.3.2; 0.3.2–0.3.4 are all affected.
 - **0.3.4 — 2026-11-19 (macOS) / 0.2.8 (Windows)** Photos on the line can be dragged sideways into another slot: the one under the pointer follows it, the others step aside, and the order is remembered. There is one rule — while the pointer is still over the line it is moving a photo; only once the pointer leaves is it a drag to another app. So sending one to a chat works exactly as before, and the photo stays on the line, ready to be sent to the next person too. A picked group moves together. Windows moves to 0.2.8.
 - **0.3.3 — 2026-11-19 (macOS) / 0.2.7 (Windows)** Pictures can be saved wherever you like: the menu's "Picture storage location" submenu picks a folder, a work folder or an external drive, and new pictures go there. Pictures already on the line stay exactly where they are — nothing is moved. The choice is remembered; an unplugged drive or a deleted folder falls back to the default so a picture still hangs. Windows moves to 0.2.7 with the same submenu and the same rules.
@@ -318,9 +321,10 @@ Tendedero (Alejandro Buján, MIT)
       ├─ 0.3.3 (new: pictures can be saved anywhere, including an external drive; existing cards stay put)
       ├─ 0.3.4 (new: drag a photo sideways to another slot; over the line it moves, off the line it is dragged away)
       ├─ 0.3.5 (fix: the line would not come down from the top — the overview test now reads the window level, so the Dock's standing backdrop no longer counts)
+      ├─ 0.3.6 (change: preview button at the top left, cross moved to the top right, hover shadows; press-and-hold preview removed, double click kept)
       │
-      └─ Picline for Windows: 0.1.0 → 0.2.8 (19th build)
-            Rust + Win32, its own repository, the same gestures as macOS; 0.2.8 is the Windows half of 0.3.4
+      └─ Picline for Windows: 0.1.0 → 0.2.9 (20th build)
+            Rust + Win32, its own repository, the same gestures as macOS; 0.2.9 is the Windows half of 0.3.6
 ```
 
 Within a tier the versions run downwards in time. The earlier detail lives in [`CHANGELOG.md`](CHANGELOG.md) (Chinese), one section per version, each split into new / changed / fixed.

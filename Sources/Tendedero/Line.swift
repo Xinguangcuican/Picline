@@ -5,6 +5,20 @@ import os
 
 let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "local.captureline.preview", category: "line")
 
+/// The two buttons in the corners of a card: preview at the top left, the
+/// way out at the top right.
+enum CardControl: Equatable {
+    case preview
+    case discard
+}
+
+/// Which corner button the pointer is resting on, so the button under it can
+/// lift its shadow while the card stays still.
+struct ControlHover: Equatable {
+    let card: UUID
+    let control: CardControl
+}
+
 /// One screenshot hanging on the line.
 struct Pegged: Identifiable, Equatable {
     let id = UUID()
@@ -32,6 +46,9 @@ final class Line: ObservableObject {
     @Published var copiedID: UUID?
     @Published var draggingID: UUID?
     @Published var pressedID: UUID?
+    /// The corner button the pointer is over. Only one at a time: the border
+    /// between two cards belongs to neither.
+    @Published var controlHover: ControlHover?
     /// Which photos are picked out. One click picks one; shift click takes the
     /// run between the last one picked and this one; command click adds or
     /// removes a single photo.
@@ -273,11 +290,23 @@ final class Line: ObservableObject {
     /// over the whole screen.
     var onFall: ((Pegged) -> Void)?
 
+    /// A card reports when the pointer enters or leaves one of its corner
+    /// buttons. A leave from a card that is no longer the one hovered must not
+    /// wipe out the new one, so it only clears its own.
+    func hoverControl(_ control: CardControl?, for id: UUID) {
+        if let control {
+            controlHover = ControlHover(card: id, control: control)
+        } else if controlHover?.card == id {
+            controlHover = nil
+        }
+    }
+
     func drop(_ id: UUID, quietly: Bool = false) {
         guard let i = items.firstIndex(where: { $0.id == id }), !items[i].falling else { return }
         onFall?(items[i])
         items[i].falling = true
         hitRects[id] = nil
+        if controlHover?.card == id { controlHover = nil }
         save()
         if !quietly { play("Pop", volume: 0.25) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in

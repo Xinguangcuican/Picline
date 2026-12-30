@@ -97,25 +97,19 @@ struct PeggedView: View {
             .shadow(color: .black.opacity(sorting ? 0.32 : (hovering ? 0.26 : 0.18)),
                     radius: sorting ? 18 : (hovering ? 14 : 10),
                     y: sorting ? 10 : (hovering ? 8 : 5))
-            // Holding presses the photo in slowly, so a long press feels like
-            // it is building up to something.
+            // The button going down presses the photo in a little, so the
+            // press reads as contact and goes back on release.
             .scaleEffect(pressed ? 0.95 : (sorting ? 1.06 : (hovering ? 1.035 : 1)), anchor: .top)
-            .animation(pressed ? .easeInOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6), value: pressed)
+            .animation(pressed ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 0.6), value: pressed)
             .animation(.spring(response: 0.28, dampingFraction: 0.7), value: sorting)
             .opacity(dragging ? 0.45 : 1)
             .overlay(alignment: .topLeading) {
-                // Drawn here, clicked through GrabView, which sits on top. A
-                // cross sends a file in Tendedero's folder to the Trash; for a
-                // file anywhere else it only hides it from the line.
-                Image(systemName: line.isInInbox(item.id) ? "xmark" : "eye.slash")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 20, height: 20)
-                    .glassFrame(circle: true)
-                    .padding(3)
-                    .opacity(hovering && !dragging ? 1 : 0)
-                    .scaleEffect(hovering ? 1 : 0.6)
-                    .allowsHitTesting(false)
+                cornerButton(.preview, symbol: "eye")
+            }
+            .overlay(alignment: .topTrailing) {
+                // A cross sends a file in Tendedero's folder to the Trash; for
+                // a file anywhere else it only hides it from the line.
+                cornerButton(.discard, symbol: line.isInInbox(item.id) ? "xmark" : "eye.slash")
             }
             .overlay(GrabArea(item: item, line: line))
             .overlay(alignment: .bottom) {
@@ -141,6 +135,26 @@ struct PeggedView: View {
                                            value: item.falling ? [:] : [item.id: g.frame(in: .global)])
                 }
             )
+    }
+
+    /// A corner button: the glass disc is drawn here, clicked through
+    /// GrabView, which sits on top. Hovering the disc lifts its shadow and
+    /// lets it grow a touch, so it reads as raised under the pointer.
+    private func cornerButton(_ control: CardControl, symbol: String) -> some View {
+        let hot = hovering && line.controlHover == ControlHover(card: item.id, control: control)
+        return Image(systemName: symbol)
+            .font(.system(size: 8, weight: .bold))
+            .foregroundStyle(.primary)
+            .frame(width: 20, height: 20)
+            .glassFrame(circle: true)
+            .shadow(color: .black.opacity(hot ? 0.60 : 0.16),
+                    radius: hot ? 9 : 1.5,
+                    y: hot ? 4 : 0.5)
+            .padding(3)
+            .opacity(hovering && !dragging ? 1 : 0)
+            .scaleEffect(hovering ? (hot ? 1.15 : 1) : 0.6)
+            .animation(.easeOut(duration: 0.16), value: hot)
+            .allowsHitTesting(false)
     }
 
     private func arrive() {

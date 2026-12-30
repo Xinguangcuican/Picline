@@ -1,3 +1,35 @@
+## 0.3.6 — 2026-12-31
+
+卡片角上的按钮换了位置，长按预览取消。两端一起：macOS 0.3.6，Windows 0.2.9。
+
+### 新增
+
+- **卡片左上角是预览按钮。** 鼠标停在卡片上时出现一个圆形小按钮，里面是一只眼睛；点一下直接打开快速查看，左右方向键照旧能翻整条绳子，不用先选中这张图。
+- **按钮悬停有反馈。** 鼠标移到预览按钮或叉号上，按钮会稍微放大、阴影变深变宽，移动上去时能看出是按得到的东西；移开恢复。
+- **Windows 同步到 0.2.9。** 卡片左上角同样加了预览按钮（单击直接全屏预览），右上角保留叉号，两个按钮都有悬停放大与更深的阴影。
+
+### 改动
+
+- **叉号挪到右上角。** 原本在左上角，现在和预览按钮一左一右分开，不会再点错。行为没变：应用自己生成的截图点叉进废纸篓，从别处挂上来的图只离开绳子。
+- **Mac 取消长按预览。** 按住左键 0.45 秒看大图这一条去掉了，现在有了左上角的小眼睛按钮，不用再等半秒。触控板力触控快速查看、中键标记都保留；`Shift` / `Command` 多选和按住左右拖动换顺序也不受影响。
+- **双击打开保留。** 双击卡片仍然用「双击图片打开方式」里设定的应用打开（默认系统关联）；Windows 仍然是双击全屏预览。
+
+### 说明
+
+- 去掉长按之后，按住卡片不动只是一次普通选中，不会在按下途中弹出预览。
+- 新增 6 条 Mac 单元测试盯住角标按钮（左上预览、右上叉号、小卡片不互相遮挡、悬停状态归属、按右上角不选中），并将原「长按预览」用例改为「按住不动只是选中」；全量 145 项通过。
+- Windows 新增 3 条测试核对按钮命中位置（左上预览、右上取下、中间不是按钮、窄卡片两按钮都在、缩放后命中区跟着走）。Windows 端仍只做交叉编译，未在真机运行。
+
+### English
+
+The card's corner buttons moved, and press-and-hold preview is gone. Both platforms move: macOS 0.3.6, Windows 0.2.9.
+
+The top-left corner is now a preview button — an eye that opens Quick Look in one click, without picking the photo out first; the arrow keys still page through the whole line. Hovering either corner button enlarges it a little and deepens its shadow. The cross that takes a photo down moved from the top left to the top right, so the two buttons sit on opposite corners and are harder to confuse; its behaviour is unchanged.
+
+On the Mac, holding the button for 0.45 s no longer opens Quick Look — the eye button replaces it. Trackpad force click, middle-click Markup, multi-select and sideways drag-reordering all stay. Double click still opens the photo with the chosen app. Windows keeps double-click full screen preview and adds the same corner buttons.
+
+The Mac test suite grows by six cases for the corner buttons and one rewritten case for holding still (145 in total, all passing); Windows adds three hit-test cases and was cross-compiled only.
+
 ## 0.3.5 — 2026-12-13
 
 贴着屏幕顶部叫不下来了，这是修这一条：macOS 0.3.5，Windows 未动，仍是 0.2.8。

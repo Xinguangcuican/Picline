@@ -14,8 +14,9 @@ import SwiftUI
 /// command click adds or removes one. What is picked out is what a drag
 /// carries and what every item in the right-click menu acts on, so three
 /// photos picked out and one of them right-clicked means three of everything.
-/// Double click opens, press and hold looks at the photo, a force click or the
-/// middle button opens Markup, the corner cross discards just its own photo.
+/// Double click opens, the top-left button or a force click looks at the
+/// photo, the middle button opens Markup, and the corner cross discards just
+/// its own photo.
 struct GrabArea: NSViewRepresentable {
     let item: Pegged
     let line: Line
@@ -51,12 +52,12 @@ struct GrabArea: NSViewRepresentable {
         }
         view.onTrash = { line.trash(id) }
         view.onDiscard = { line.discard(id) }
-        // Holding a photo looks at it, the way holding a key on a keyboard
-        // does elsewhere; Markup moved to force click and the middle button,
-        // which are both deliberate rather than merely slow.
-        view.onLongPress = { line.quickLook(id) }
         view.onForceClick = { line.quickLook(id) }
         view.onMiddleClick = { line.markup(id) }
+        // The top-left button looks at the photo without having to pick it
+        // out first.
+        view.onPreview = { line.quickLook(id) }
+        view.onControlHover = { control in line.hoverControl(control, for: id) }
         view.onPressChange = { pressed in line.pressedID = pressed ? id : nil }
         // Moving sideways along the line changes the order; leaving the line
         // turns the same press into a drag to another app.
@@ -155,9 +156,12 @@ final class GrabView: NSView, NSDraggingSource {
     var onDragEnd: @MainActor () -> Void = {}
     var onTrash: @MainActor () -> Void = {}
     var onDiscard: @MainActor () -> Void = {}
-    var onLongPress: @MainActor () -> Void = {}
     var onForceClick: @MainActor () -> Void = {}
     var onMiddleClick: @MainActor () -> Void = {}
+    /// The top-left button was clicked: look at the photo.
+    var onPreview: @MainActor () -> Void = {}
+    /// The pointer came over or left one of the corner buttons.
+    var onControlHover: @MainActor (CardControl?) -> Void = { _ in }
     var onPressChange: @MainActor (Bool) -> Void = { _ in }
     /// The press started moving sideways along the line: the photo changes
     /// place instead of being dragged off to another app.
@@ -171,32 +175,70 @@ final class GrabView: NSView, NSDraggingSource {
     private var startedDrag = false
     /// The photo is being moved along the line rather than dragged away.
     private var sorting = false
-    private var holdTimer: Timer?
-    private var didLongPress = false
-
-    /// How long you hold before Markup opens. Long enough not to fire on a
-    /// slow click, short enough to feel deliberate.
-    private static let holdDuration: TimeInterval = 0.45
+    private var forceClicked = false
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// The discard cross drawn in the top left corner of the card. It is
+    /// How big the clickable corner around each button is: the preview button
+    /// drawn in the top left, the way-out button in the top right. They are
     /// handled here because this view sits on top of the SwiftUI card.
-    static let crossHitSize: CGFloat = 26
+    static let controlHitSize: CGFloat = 26
 
-    private func isInCross(_ event: NSEvent) -> Bool {
-        let p = convert(event.locationInWindow, from: nil)
-        let corner = NSRect(x: 0, y: isFlipped ? 0 : bounds.height - Self.crossHitSize,
-                            width: Self.crossHitSize, height: Self.crossHitSize)
-        return corner.contains(p)
+    /// Which corner button, if either, a point lands on. Kept pure so the
+    /// layout is pinned down by tests, the way the drawing code relies on it.
+    static func control(at point: NSPoint, in bounds: CGRect, flipped: Bool) -> CardControl? {
+        let size = controlHitSize
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let side = min(size, bounds.width / 2)
+        let height = min(size, bounds.height)
+        let top = flipped ? 0 : bounds.height - height
+        let left = CGRect(x: 0, y: top, width: side, height: height)
+        let right = CGRect(x: bounds.width - side, y: top, width: side, height: height)
+        if left.contains(point) { return .preview }
+        if right.contains(point) { return .discard }
+        return nil
+    }
+
+    private func control(at event: NSEvent) -> CardControl? {
+        Self.control(at: convert(event.locationInWindow, from: nil), in: bounds, flipped: isFlipped)
+    }
+
+    private var tracking: NSTrackingArea?
+    private var reportedControl: CardControl?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero,
+                                  options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseMoved(with event: NSEvent) { reportControl(at: event) }
+    override func mouseEntered(with event: NSEvent) { reportControl(at: event) }
+    override func mouseExited(with event: NSEvent) { setReportedControl(nil) }
+
+    private func reportControl(at event: NSEvent) { setReportedControl(control(at: event)) }
+
+    private func setReportedControl(_ control: CardControl?) {
+        guard control != reportedControl else { return }
+        reportedControl = control
+        onControlHover(control)
     }
 
     override func mouseDown(with event: NSEvent) {
-        if isInCross(event) {
+        if let control = control(at: event) {
             downPoint = nil
-            onDiscard()
+            setReportedControl(nil)
+            switch control {
+            case .preview: onPreview()
+            case .discard: onDiscard()
+            }
             return
         }
+        setReportedControl(nil)
         if event.clickCount == 2 {
             downPoint = nil
             onDoubleClick()
@@ -208,38 +250,27 @@ final class GrabView: NSView, NSDraggingSource {
         downPoint = event.locationInWindow
         startedDrag = false
         sorting = false
-        didLongPress = false
+        forceClicked = false
         onPressChange(true)
-        holdTimer?.invalidate()
-        holdTimer = Timer.scheduledTimer(withTimeInterval: Self.holdDuration, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.downPoint != nil, !self.startedDrag, !self.sorting else { return }
-                self.didLongPress = true
-                self.onPressChange(false)
-                self.onLongPress()
-            }
-        }
     }
 
     /// A force click on a trackpad opens Quick Look, as it does in Finder.
-    /// It counts instead of the click and of a long press.
+    /// It counts instead of the click.
     override func pressureChange(with event: NSEvent) {
-        guard event.stage == 2, downPoint != nil, !startedDrag, !sorting, !didLongPress else { return }
-        didLongPress = true
+        guard event.stage == 2, downPoint != nil, !startedDrag, !sorting, !forceClicked else { return }
+        forceClicked = true
         endPress()
         onForceClick()
     }
 
     private func endPress() {
-        holdTimer?.invalidate()
-        holdTimer = nil
         onPressChange(false)
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = downPoint, !startedDrag else { return }
         let p = event.locationInWindow
-        guard hypot(p.x - start.x, p.y - start.y) > 4, !didLongPress else { return }
+        guard hypot(p.x - start.x, p.y - start.y) > 4, !forceClicked else { return }
 
         // The line is where the photo can be moved; past its edge, the drag
         // is the one that takes the file somewhere else. The margin keeps a
@@ -258,10 +289,8 @@ final class GrabView: NSView, NSDraggingSource {
 
         if !sorting {
             sorting = true
-            // A carry is not a long press: looking at the photo can wait
-            // until the button comes up without having moved it anywhere.
-            holdTimer?.invalidate()
-            holdTimer = nil
+            // A carry is a drag, not a click: the press feedback ends as
+            // soon as the photo starts moving.
             onPressChange(false)
             onSortBegin()
         }
@@ -275,6 +304,7 @@ final class GrabView: NSView, NSDraggingSource {
         if payload.isEmpty, let url { payload = [(url, dragImage)] }
         guard !payload.isEmpty else { return }
         startedDrag = true
+        setReportedControl(nil)
         endPress()
 
         var items: [NSDraggingItem] = []
@@ -308,7 +338,7 @@ final class GrabView: NSView, NSDraggingSource {
         endPress()
         onSettle(moved)
         downPoint = nil
-        didLongPress = false
+        forceClicked = false
     }
 
     override func rightMouseDown(with event: NSEvent) {
