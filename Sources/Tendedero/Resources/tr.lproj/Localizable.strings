@@ -41,7 +41,7 @@
 "Over full screen apps" = "Tam ekran uygulamaların üzerinde";
 "Hang copied images" = "Kopyalanan görselleri as";
 "Hang quietly" = "Sessizce as";
-"New images hang without the line dropping down" = "Yeni görseller asılır ama ip aşağı inmez";
+"New images hang without the line dropping down" = "Yeni görseller asılır ama ip otomatik olarak aşağı inmez";
 "Images you copy hang on the line too" = "Kopyaladığınız görseller de ipe asılır";
 "Picline, hanging copied images" = "Picline, kopyalanan görselleri asıyor";
 "The line is empty" = "İp boş";

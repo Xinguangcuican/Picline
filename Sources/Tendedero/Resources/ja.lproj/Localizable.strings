@@ -41,7 +41,7 @@
 "Over full screen apps" = "フルスクリーンのアプリの上にも";
 "Hang copied images" = "コピーした画像を吊るす";
 "Hang quietly" = "静かに吊るす";
-"New images hang without the line dropping down" = "新しい画像は吊るされるが、紐は降りてこない";
+"New images hang without the line dropping down" = "新しい画像は吊るされるが、紐は自動で降りてこない";
 "Images you copy hang on the line too" = "コピーした画像もロープに吊るされます";
 "Picline, hanging copied images" = "Picline、コピーした画像を吊るしています";
 "The line is empty" = "ロープは空です";
