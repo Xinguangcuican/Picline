@@ -95,7 +95,7 @@ Neither build is code signed. On macOS, allow it once in Privacy & Security. On 
 | Hold the button and drag a picture up | Once the pointer is within two menu bars of the top edge (about 64 / 50 points) the line comes down, dipping to meet it; let go and the picture hangs | **0.3.1** |
 | The very first run | The line comes down by itself for nine seconds, saying what hangs on it and how to call it back | **0.3.0** |
 | Click anywhere in the menu bar | Puts it away | 0.1.x |
-| Pointer leaves for 0.5 s | Tucks itself away; an empty line goes on the same frame instead of waiting out the half second | 0.1.x; empty line instant as of **0.3.1** |
+| Pointer leaves for 0.2 s | Tucks itself away (**0.3.7**: cut from 0.5 s to 0.2 s); an empty line goes on the same frame. Only the menu bar, the rope strip and the cards themselves count as "on the line"; clicking or previewing a photo then moving away is also 0.2 s; a new capture's 2.15 s peek ends at once when the pointer touches the line | 0.1.x; empty line instant as of **0.3.1**; 0.2 s as of **0.3.7** |
 | `Control + Option + T` | Show / hide; change it under Shortcut → Change Shortcut | 0.1.9 |
 
 It comes down on whichever screen you touched the top of, drawn at that screen's scale. It stays out of the way over full screen apps unless you ask for it with the shortcut or the menu.
@@ -183,7 +183,7 @@ swift scripts/check-strings.swift   # 83 strings × 11 languages
 
 The Windows half has a repository of its own — [`Xinguangcuican/Picline-Windows`](https://github.com/Xinguangcuican/Picline-Windows) — where its history can be read on its own and where the Windows builds get their own releases. `windows/` here is a mirror of it.
 
-The two version numbers move independently: macOS is on **0.3.7**, Windows on **0.2.9**. This release only touches clipboard intake on the Mac (duplicate pixels acknowledged, more formats, faster lossless polling, `fileURL` bitmap fallback). The last release where both moved was 0.3.6 / 0.2.9, for the corner buttons.
+The two version numbers move independently: macOS is on **0.3.7**, Windows on **0.2.9**. This release only changes intake and retraction on the Mac (four clipboard gaps closed, copied text no longer hangs a picture; retraction is 0.2 s everywhere and the keep zone is the rope and cards). The last release where both moved was 0.3.6 / 0.2.9, for the corner buttons.
 
 ## Install
 
@@ -280,7 +280,7 @@ The two builds are aligned item by item, but some gestures are native to one pla
 
 The full history is in [`CHANGELOG.md`](CHANGELOG.md) (Chinese).
 
-- **0.3.7 — 2026-12-31 (macOS only, Windows stays 0.2.9)** Four clipboard intake gaps closed: **repeated pixels are acknowledged** instead of silently swallowed (still one card; the line comes down and plays the hang sound, while the same shot arriving from folder and clipboard within two seconds stays quiet); **HEIC / HEIF / GIF / BMP / AVIF** bitmaps are accepted; polling drops from 0.5 s to **0.15 s** and a snapshot replaced mid-read is delivered with an immediate re-read; **`fileURL` falls back to the bitmap** when it does not parse or the file is gone (existing non-image files and remote URLs are still skipped).
+- **0.3.7 — 2026-12-31 (macOS only, Windows stays 0.2.9)** Four clipboard intake gaps closed: **repeated pixels are acknowledged** instead of silently swallowed (still one card; the line comes down and plays the hang sound, while the same shot arriving from folder and clipboard within two seconds stays quiet); **HEIC / HEIF / GIF / BMP / AVIF** bitmaps are accepted; polling drops from 0.5 s to **0.15 s** and a snapshot replaced mid-read is delivered with an immediate re-read; **`fileURL` falls back to the bitmap** when it does not parse or the file is gone (existing non-image files and remote URLs are still skipped). **Retraction is now 0.2 s everywhere**: leaving after a hover, leaving after resting on the line, and leaving after a click or preview all tuck up in 0.2 s; a new capture's peek is 2.15 s, ends on its frame, and cancels the moment the pointer touches the line; the keep zone shrinks from the full-width 210 px top band to the menu bar, the rope strip and the cards. **Copying text no longer hangs a picture**: a TIFF preview that accompanies text without an embedded-picture marker in HTML/RTF is ignored.
 - **0.3.6 — 2026-12-31 (macOS) / 0.2.9 (Windows)** The card's corner buttons moved: the top-left corner is now a **preview button** (an eye that opens Quick Look with one click, no need to pick the photo first), and the **cross moved to the top right**. Both buttons lift a little and deepen their shadow under the pointer. On the Mac, **press-and-hold preview is gone** (trackpad force click stays, so does middle-click Markup), and **double click still opens** the photo. Windows moves to 0.2.9 with the same corner buttons; double-click preview is unchanged.
 - **0.3.5 — 2026-12-13 (macOS only, Windows stays 0.2.8)** Fixes the line refusing to come down from the top of the screen. Coming down has to pass a check that the screen has no Mission Control overview on it, and that check only looked at window size: does the Dock own a window covering 90% of a display? On macOS 15.7 it always does — a standing backdrop at level 20, named "Dock" — so the check was true for good. Hovering did nothing, and the menu item or `⌃M` pulled the line down only to have it retracted on the next frame. The level is now part of the test: only windows between levels 0 and 19 count, which is what the overview actually adds, one per display. Introduced in 0.3.2; 0.3.2–0.3.4 are all affected.
 - **0.3.4 — 2026-11-19 (macOS) / 0.2.8 (Windows)** Photos on the line can be dragged sideways into another slot: the one under the pointer follows it, the others step aside, and the order is remembered. There is one rule — while the pointer is still over the line it is moving a photo; only once the pointer leaves is it a drag to another app. So sending one to a chat works exactly as before, and the photo stays on the line, ready to be sent to the next person too. A picked group moves together. Windows moves to 0.2.8.
@@ -324,7 +324,7 @@ Tendedero (Alejandro Buján, MIT)
       ├─ 0.3.4 (new: drag a photo sideways to another slot; over the line it moves, off the line it is dragged away)
       ├─ 0.3.5 (fix: the line would not come down from the top — the overview test now reads the window level, so the Dock's standing backdrop no longer counts)
       ├─ 0.3.6 (change: preview button at the top left, cross moved to the top right, hover shadows; press-and-hold preview removed, double click kept)
-      ├─ 0.3.7 (fix: clipboard duplicate pixels acknowledged, HEIC/GIF/BMP/AVIF formats, faster polling with re-read, fileURL bitmap fallback)
+      ├─ 0.3.7 (fix: clipboard duplicates, formats, polling, fileURL fallback, copied text not a picture; change: 0.2 s retract, keep zone to rope and cards)
       │
       └─ Picline for Windows: 0.1.0 → 0.2.9 (20th build)
             Rust + Win32, its own repository, the same gestures as macOS; 0.2.9 is the Windows half of 0.3.6

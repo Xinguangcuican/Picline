@@ -186,6 +186,43 @@ final class CaptureIntakeTests: XCTestCase {
         XCTAssertEqual(ClipboardWatcher.inputs(from: [pure]).count, 1)
     }
 
+    func testCopiedRichTextWithTIFFPreviewIsNotAnImage() {
+        // Some office suites attach a TIFF rendering of copied text.
+        let item = NSPasteboardItem()
+        item.setString("第一段文字，随便复制的一段内容。", forType: .string)
+        item.setString("<p>第一段文字，随便复制的一段内容。</p>", forType: .html)
+        item.setData(image(type: .tiff), forType: .tiff)
+        XCTAssertTrue(ClipboardWatcher.inputs(from: [item]).isEmpty)
+        // Same when the rich text is RTF only.
+        let rtf = NSPasteboardItem()
+        rtf.setData(image(type: .tiff), forType: .tiff)
+        rtf.setString("{\\rtf1\\ansi copied paragraph}", forType: .rtf)
+        XCTAssertTrue(ClipboardWatcher.inputs(from: [rtf]).isEmpty)
+    }
+
+    func testTIFFWithPictureMarkupOrAloneIsStillAnImage() {
+        // A browser copying an image puts HTML that embeds it beside the TIFF.
+        let browser = NSPasteboardItem()
+        browser.setString("<img src='https://example.com/cat.png'>", forType: .html)
+        browser.setString("cat.png", forType: .string)
+        browser.setData(image(type: .tiff), forType: .tiff)
+        XCTAssertEqual(ClipboardWatcher.inputs(from: [browser]).count, 1)
+        // RTF embedding a picture counts too.
+        let rich = NSPasteboardItem()
+        rich.setString("{\\rtf1{\\pict\\pngblip ...}}", forType: .rtf)
+        rich.setData(image(type: .tiff), forType: .tiff)
+        XCTAssertEqual(ClipboardWatcher.inputs(from: [rich]).count, 1)
+        // A screenshot tool that copies only TIFF has no text at all.
+        let shot = NSPasteboardItem()
+        shot.setData(image(type: .tiff), forType: .tiff)
+        XCTAssertEqual(ClipboardWatcher.inputs(from: [shot]).count, 1)
+        // A dedicated bitmap type is never second-guessed, even with text.
+        let png = NSPasteboardItem()
+        png.setString("some caption", forType: .string)
+        png.setData(image(), forType: .png)
+        XCTAssertEqual(ClipboardWatcher.inputs(from: [png]).count, 1)
+    }
+
     func testClipboardAcceptsImageWithAccompanyingTextButIgnoresTextOnly() {
         let mixed = NSPasteboardItem()
         mixed.setData(image(), forType: .png)

@@ -1,8 +1,19 @@
 ## 0.3.7 — 2026-12-31
 
-剪贴板收图这一路的四处漏接，全部补上。仅 macOS：0.3.7，Windows 未动，仍是 0.2.9。
+剪贴板收图的四处漏接全部补上，收绳改为「放下来快、收起来也快」，复制文字不再被当成图片。仅 macOS：0.3.7，Windows 未动，仍是 0.2.9。
+
+### 改动：收绳
+
+- **三种场景统一成「指针不在绳子上，就 0.2 秒内收起」。** 原先离开要等 0.5 秒；更慢的是新截图挂上后的 2.5 秒「展示停留」：期间不管指针在不在绳子上，收绳都被压住，再叠上 0.5 秒离开延迟，于是常常要等 3 秒以上，甚至 5 秒。
+  - 鼠标到屏幕顶端呼出后挪开：**0.2 秒** 收回（0.5 → 0.2）。
+  - 鼠标停在绳子上几秒再挪开：**0.2 秒** 收回；停留期间一直保持。
+  - 鼠标在图片上点击、双击或点预览按钮后再挪开：**0.2 秒** 收回。只要指针碰到过绳子，剩下的「展示停留」立即作废，不再等它耗完。
+  - 新截图自动探头：从 2.5 秒缩到 **2.15 秒**，而且到点那一帧立刻收起，不再额外多等 0.5 秒；探头期间指针一碰到绳子，也立刻改由指针决定。
+- **绳子只管「绳子」本身了。** 原先的停留区是整块屏幕宽度、从屏幕顶端一直到卡片底部（约 210 像素高），鼠标挪到旁边的浏览器标签栏或工具栏、根本没在绳子上，也会把绳子按在那里不动。现在只认：菜单栏、绳子那条带子、以及每张卡片外扩 12 像素；旁边和下方的空白不算，指针离开它们就开始 0.2 秒计时。拖图上来时仍按整个接图区域算。
 
 ### 修复
+
+- **复制文字偶尔会把绳子叫下来、像挂了图。** 有些办公软件/富文本视图在复制文字时，会顺手把一个 TIFF 图像预览放进剪贴板，位置就在文字表示旁边。收图只查「有没有 TIFF」，于是把这段文字渲染图当成截图挂上了。现在 TIFF 排在最后检查，并且如果同一项里还有文字（纯文本、HTML 或 RTF），而 HTML/RTF 里并没有 `<img>` / `\pict` / `data:image` 这类真正嵌图的标记，就认定它只是文字预览、不挂图，并记一条日志（`Ignored TIFF that only accompanied copied text`）。带独立位图格式（PNG、JPEG、HEIC 等）的、只有 TIFF 的、以及 HTML/RTF 里确实嵌图的（浏览器复制图片）照旧接收。
 
 - **重复内容不再没有声音也没有卡片。** 同一张画面连截两次、同一张图再复制一次，之前按像素去重直接吞掉，不响、不提示、卡片也不多一张，看上去就是「截图没挂上」。现在仍然只留一张卡（同一张图从目录和剪贴板两边进来不会挂两份），但会把绳子放下来并播「Tink」，让你知道这张图到了、已经在绳上。同一次截图的目录和剪贴板两路在 2 秒内先后到达时仍然安静，不会连响两声。
 - **更多位图格式能认了。** 剪贴板只认 PNG、TIFF、JPEG、WebP，HEIC、HEIF、GIF、BMP、AVIF 都不认，文件通道的扩展名表却早就有它们。两边现在对齐：五个体裁都补进位图识别，文件后缀表补上 `avif`。
@@ -11,19 +22,25 @@
 
 ### 说明
 
-- 新增 6 条测试：重复复制会有确认回调、同一次截图两路进来保持安静、轮询能看到连续两次快速复制且停止后不再收、读到一半被替换的那张不丢、GIF/BMP/HEIC/AVIF 等格式都能认、失效或畸形 `fileURL` 回退到位图；原「不回访达图标与远程地址」用例改成真实文件并保留远程断言。全量 151 项通过。
-- 接收端新回调 `onDuplicate`；`Line.acknowledgeDuplicate()` 负责放绳子与响声。`ClipboardWatcher` 的 `check()` 与 `didReadItems` 供测试直接驱动，不依赖真实剪贴板与睡等。
+- 新增 6 条剪贴板测试：重复复制会有确认回调、同一次截图两路进来保持安静、轮询能看到连续两次快速复制且停止后不再收、读到一半被替换的那张不丢、GIF/BMP/HEIC/AVIF 等格式都能认、失效或畸形 `fileURL` 回退到位图；另加 3 条盯复制文字带 TIFF 预览不挂图、嵌图标记与纯 TIFF 仍挂；收绳新增 12 条测试（离开 0.2 秒、停留保持、拖动/菜单按住保持、探头 2.15 秒且到点即收、空绳当帧收、停留区包含菜单栏与绳带和卡片、卡片两旁/卡片间空隙/绳子下方不算）。原「不回访达图标与远程地址」用例改成真实文件并保留远程断言。全量 166 项通过。
+- 接收端新回调 `onDuplicate`；`Line.acknowledgeDuplicate()` 负责放绳子与响声。`ClipboardWatcher` 的 `check()` 与 `didReadItems` 供测试直接驱动，不依赖真实剪贴板与睡等。收绳规则抽到 `RetractPolicy` / `KeepZone`（`Sources/Tendedero/Retract.swift`），`tick()` 只负责把当前状态喂给它。
 
 ### English
 
-Four gaps in the clipboard intake are closed. macOS only, 0.3.7; Windows is unchanged at 0.2.9.
+Four gaps in the clipboard intake are closed, retraction is now "down fast, up fast", and copying text no longer reads as a picture. macOS only, 0.3.7; Windows is unchanged at 0.2.9.
+
+Retraction: the line now tucks up within **0.2 s** (was 0.5 s) once the pointer is off it — after hovering the top edge and leaving, after resting on the line and leaving, and after clicking or previewing a photo and moving away. A new capture's automatic peek drops from 2.5 s to **2.15 s** and ends on the very frame it expires, with no extra 0.5 s grace; touching the line cancels the rest of the peek immediately. The area that counts as "on the line" shrinks from the full width top 210 px band to the menu bar, the rope strip and the cards themselves (12 pt margin), so a pointer parked on a browser toolbar beside the cards no longer holds the line open.
+
+Text copies: some office suites attach a TIFF rendering of copied rich text. A TIFF that comes with text and whose HTML/RTF carries no `<img>` / `\pict` / `data:image` marker is now treated as that preview and ignored (with a log line). Dedicated bitmap types, TIFF alone and HTML/RTF with an embedded picture are still accepted.
+
+Fifteen test cases were added (166 in total, all passing).
 
 - **Repeating the same picture is no longer silent.** Copying or capturing identical pixels used to be dropped by deduplication with no sound and no card. A single card is still kept — the same shot coming from a watched folder and the clipboard does not hang twice — but the line now comes down and plays the hang sound, unless both channels report the same capture within two seconds.
 - **More bitmap formats.** HEIC, HEIF, GIF, BMP and AVIF are read from the pasteboard, matching the file-extension list, which gains `avif`.
 - **Faster, lossless polling.** The tick is 0.15 s and only reads `changeCount` when unchanged. A snapshot replaced mid-read is delivered instead of discarded, and the newer content is read again 50 ms later.
 - **`fileURL` no longer vetoes the bitmap.** Only an existing non-image file (the Finder icon case) still skips; an unparseable or expired path falls back to the bitmap representation. Remote URLs are still ignored.
 
-Six test cases were added (151 in total, all passing).
+Fifteen test cases were added in all (166 in total, all passing).
 
 ## 0.3.6 — 2026-12-31
 

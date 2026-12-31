@@ -40,8 +40,12 @@ final class ClipboardWatcher {
     /// be named explicitly: NSPasteboard only converts between the few types
     /// the source app declared, and photos and web images arrive as HEIC,
     /// AVIF, GIF or BMP without any PNG/TIFF fallback.
+    ///
+    /// TIFF is also what some office suites attach as a picture preview of
+    /// copied text, so it is checked last and ignored when it only accompanies
+    /// text (see `tiffIsJustAPreview`).
     private static let bitmapTypes: [NSPasteboard.PasteboardType] = [
-        .png, .tiff,
+        .png,
         .init(UTType.jpeg.identifier),
         .init(UTType.heic.identifier),
         .init("public.heif"),
@@ -50,6 +54,7 @@ final class ClipboardWatcher {
         .init(UTType.gif.identifier),
         .init(UTType.bmp.identifier),
     ]
+    private static let tiffType = NSPasteboard.PasteboardType.tiff
 
     init(pasteboard: NSPasteboard = .general, onCapture: @escaping (CaptureInput) -> Void) {
         self.pasteboard = pasteboard
@@ -152,6 +157,26 @@ final class ClipboardWatcher {
         for type in bitmapTypes {
             if let data = item.data(forType: type), !data.isEmpty, data.count <= CaptureReceiver.maxBytes { return data }
         }
-        return nil
+        guard let tiff = item.data(forType: tiffType), !tiff.isEmpty, tiff.count <= CaptureReceiver.maxBytes else { return nil }
+        if tiffIsJustAPreview(item) {
+            log.notice("Ignored TIFF that only accompanied copied text")
+            return nil
+        }
+        return tiff
+    }
+
+    /// Some office apps and web views put a TIFF rendering of copied rich text
+    /// on the pasteboard next to the text itself. Hanging that as a picture
+    /// makes copying a paragraph look like copying a screenshot. A real image
+    /// copy either has its own bitmap type, comes as a file URL, or carries
+    /// HTML/RTF markup that actually embeds a picture.
+    private static func tiffIsJustAPreview(_ item: NSPasteboardItem) -> Bool {
+        let plain = item.string(forType: .string) ?? ""
+        let html = item.string(forType: .html) ?? ""
+        let rtf = item.data(forType: .rtf).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        guard !plain.isEmpty || !html.isEmpty || !rtf.isEmpty else { return false }
+        let markup = (html + rtf).lowercased()
+        let embedsPicture = markup.contains("<img") || markup.contains("\\pict") || markup.contains("data:image")
+        return !embedsPicture
     }
 }

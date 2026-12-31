@@ -409,7 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateCapacity()
         wanted = true
         refresh()
-        if Self.peeksAtNew { reveal(peekFor: 2.5) }
+        if Self.peeksAtNew { reveal(peekFor: RetractPolicy.peekDuration) }
     }
 
     // MARK: The capture flying to the line
@@ -683,9 +683,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             clickMonitors.append(local)
         }
     }
-    /// How long the cursor is away before the line tucks back up.
-    private static let retractDelay: TimeInterval = 0.5
-
     /// How long the button has to stay down before a press counts as carrying
     /// something. A click in the menu bar is a press too, and one click should
     /// not bring the line down; a picture dragged up from Finder has been held
@@ -812,34 +809,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             setRevealed(false)
             return
         }
-        // The line's zone runs from its lowest point up to the top of the
-        // screen, menu bar included, so moving up never hides it. An empty
-        // line is the exception: it came down for a picture that is on its
-        // way in, so the strip that called it down is the whole of its zone.
-        var zone = panel.frame
-        if let screen = panel.screen { zone.size.height = screen.frame.maxY - zone.minY }
+        // The line's zone is the menu bar, the rope strip and the cards
+        // themselves (with a small margin around each card). It used to be the
+        // whole band from the screen top down to the bottom of the cards,
+        // full width, so a pointer parked on a browser toolbar beside the
+        // cards kept the line hanging even though it was nowhere near it.
+        // An empty line is the exception: it came down for a picture that is on
+        // its way in, so the strip that called it down is the whole of its zone.
         let empty = line.liveCount == 0
-        if empty, let screen = panel.screen { zone = Self.catchBand(of: screen) }
-        let inside = NSMouseInRect(mouse, zone, false) || (empty && line.catching)
-        if inside && pinned { pinned = false }
+        let inside: Bool
+        if empty, let screen = panel.screen {
+            inside = NSMouseInRect(mouse, Self.catchBand(of: screen), false) || line.catching
+        } else if let screen = panel.screen {
+            let cards = line.hitRects.values.map { rect in
+                NSRect(x: panel.frame.minX + rect.minX,
+                       y: panel.frame.maxY - rect.maxY,
+                       width: rect.width, height: rect.height)
+            }
+            let ropeDepth = Layout.ropeTop + Layout.sag(width: panel.frame.width) + 12
+            let zone = KeepZone.make(screen: screen.frame,
+                                     menuBarHeight: Self.menuBarBand(of: screen).height,
+                                     panel: panel.frame, cards: cards, ropeDepth: ropeDepth)
+            inside = zone.contains(mouse)
+                || (carrying && NSMouseInRect(mouse, panel.frame, false))
+        } else {
+            inside = NSMouseInRect(mouse, panel.frame, false)
+        }
 
-        let busy = pinned || GrabView.isDragging || GrabView.isShowingMenu
-            || line.pressedID != nil || now < peekUntil
-        if inside || busy {
+        let holding = pinned || GrabView.isDragging || GrabView.isShowingMenu
+            || line.pressedID != nil
+        var peeking = now < peekUntil
+        if inside, peeking {
+            // The pointer has found the line during a capture peek. From now
+            // on the pointer decides, not the clock: leaving starts the short
+            // retract delay instead of waiting out the rest of the peek.
+            peekUntil = .distantPast
+            peeking = false
+        }
+        if inside, pinned { pinned = false }
+        if !inside, !holding {
+            // The away clock also runs under a peek, so when the peek ends
+            // with the pointer still away the line tucks up on that frame.
+            if awaySince == nil { awaySince = now }
+        }
+        let awayFor = awaySince.map { now.timeIntervalSince($0) } ?? 0
+        switch RetractPolicy.decision(inside: inside, holding: holding, peeking: peeking,
+                                      empty: empty, awayFor: awayFor) {
+        case .stay:
             awaySince = nil
-        } else if empty {
-            // Nothing on the line and nothing being carried towards it: there
-            // is nothing to wait for, so it goes away on this very frame
-            // instead of hovering over whatever the user is doing underneath.
+        case .wait:
+            break
+        case .hide:
             awaySince = nil
             setRevealed(false)
-        } else {
-            let since = awaySince ?? now
-            awaySince = since
-            if now.timeIntervalSince(since) >= Self.retractDelay {
-                awaySince = nil
-                setRevealed(false)
-            }
         }
     }
 
