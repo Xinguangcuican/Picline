@@ -1,6 +1,6 @@
 ## 0.3.7 — 2026-12-31
 
-剪贴板收图的四处漏接全部补上，收绳改为「放下来快、收起来也快」，复制文字不再被当成图片。仅 macOS：0.3.7，Windows 未动，仍是 0.2.9。
+剪贴板收图的四处漏接全部补上，收绳改为「放下来快、收起来也快」，复制文字不再被当成图片。macOS 0.3.7；Windows 同步到 0.3.0（只同步适用于 Windows 的四项：探头 1 秒、离开 0.2 秒、停留区收窄、重复图确认）。
 
 ### 改动：收绳
 
@@ -26,9 +26,17 @@
 - 新增 6 条剪贴板测试：重复复制会有确认回调、同一次截图两路进来保持安静、轮询能看到连续两次快速复制且停止后不再收、读到一半被替换的那张不丢、GIF/BMP/HEIC/AVIF 等格式都能认、失效或畸形 `fileURL` 回退到位图；另加 3 条盯复制文字带 TIFF 预览不挂图、嵌图标记与纯 TIFF 仍挂；收绳新增 12 条测试（离开 0.2 秒、停留保持、拖动/菜单按住保持、探头 1 秒且到点即收、空绳当帧收、停留区包含菜单栏与绳带和卡片、卡片两旁/卡片间空隙/绳子下方不算）。原「不回访达图标与远程地址」用例改成真实文件并保留远程断言。全量 166 项通过。
 - 接收端新回调 `onDuplicate`；`Line.acknowledgeDuplicate()` 负责放绳子与响声。`ClipboardWatcher` 的 `check()` 与 `didReadItems` 供测试直接驱动，不依赖真实剪贴板与睡等。收绳规则抽到 `RetractPolicy` / `KeepZone`（`Sources/Tendedero/Retract.swift`），`tick()` 只负责把当前状态喂给它。
 
+### Windows 0.3.0
+
+- 新图自动探头 1.6 秒 → **1 秒**；指针离开绳子/卡片/绳带后 **0.5 → 0.2 秒** 收起；探头期间指针碰到绳子立即作废。
+- 停留区从「整屏宽、顶到绳底 + 24 像素」收窄为顶部绳带与每张卡片外扩 12 像素，卡片旁边与下方空白不再把绳子按住。
+- 再次复制同一张图（像素指纹相同）仍只留一张卡，但绳子会放绳与探头 1 秒，不再悄无声息跳过（Windows 端无挂图音效）。
+- 新增 6 条单元测试；仅交叉编译，未在 Windows 真机运行。
+- 不涉及：剪贴板轮询（Windows 为事件驱动）、位图格式白名单（读 DIB/DIBV5/BITMAP/HDROP/PNG）、fileURL 回退、复制文字附带 TIFF（Windows 无此机制）。
+
 ### English
 
-Four gaps in the clipboard intake are closed, retraction is now "down fast, up fast", and copying text no longer reads as a picture. macOS only, 0.3.7; Windows is unchanged at 0.2.9.
+Four gaps in the clipboard intake are closed, retraction is now "down fast, up fast", and copying text no longer reads as a picture. macOS 0.3.7; Windows 0.3.0 syncs the four applicable items (1 s peek, 0.2 s leave delay, keep zone limited to the rope and cards, repeated pictures acknowledged with a 1 s peek).
 
 Retraction: the line now tucks up within **0.2 s** (was 0.5 s) once the pointer is off it — after hovering the top edge and leaving, after resting on the line and leaving, and after clicking or previewing a photo and moving away. A new capture's automatic peek drops from 2.5 s to **1.0 s** (via 2.15 s and 1.5 s while tuning the feel) and ends on the very frame it expires, with no extra 0.5 s grace; touching the line cancels the rest of the peek immediately. The area that counts as "on the line" shrinks from the full width top 210 px band to the menu bar, the rope strip and the cards themselves (12 pt margin), so a pointer parked on a browser toolbar beside the cards no longer holds the line open.
 
