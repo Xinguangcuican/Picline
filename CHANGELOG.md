@@ -8,7 +8,8 @@
   - 鼠标到屏幕顶端呼出后挪开：**0.2 秒** 收回（0.5 → 0.2）。
   - 鼠标停在绳子上几秒再挪开：**0.2 秒** 收回；停留期间一直保持。
   - 鼠标在图片上点击、双击或点预览按钮后再挪开：**0.2 秒** 收回。只要指针碰到过绳子，剩下的「展示停留」立即作废，不再等它耗完。
-  - 新截图自动探头：从 2.5 秒缩到 **2.15 秒**，而且到点那一帧立刻收起，不再额外多等 0.5 秒；探头期间指针一碰到绳子，也立刻改由指针决定。
+  - 新截图自动探头：从 2.5 秒缩到 **1.5 秒**（先收到 2.15 秒，再按实测反馈缩到 1.5 秒），而且到点那一帧立刻收起，不再额外多等 0.5 秒；探头期间指针一碰到绳子，也立刻改由指针决定。
+  - 菜单栏新增顶层选项「**安静挂图**」：勾上后新图挂上时不自动探头、不把绳子拉下来，绳子保持收起；原来藏在「放下晾衣绳」子菜单里的「有新内容挂上时」已并入这一项，不再重复。
 - **绳子只管「绳子」本身了。** 原先的停留区是整块屏幕宽度、从屏幕顶端一直到卡片底部（约 210 像素高），鼠标挪到旁边的浏览器标签栏或工具栏、根本没在绳子上，也会把绳子按在那里不动。现在只认：菜单栏、绳子那条带子、以及每张卡片外扩 12 像素；旁边和下方的空白不算，指针离开它们就开始 0.2 秒计时。拖图上来时仍按整个接图区域算。
 
 ### 修复
@@ -22,14 +23,16 @@
 
 ### 说明
 
-- 新增 6 条剪贴板测试：重复复制会有确认回调、同一次截图两路进来保持安静、轮询能看到连续两次快速复制且停止后不再收、读到一半被替换的那张不丢、GIF/BMP/HEIC/AVIF 等格式都能认、失效或畸形 `fileURL` 回退到位图；另加 3 条盯复制文字带 TIFF 预览不挂图、嵌图标记与纯 TIFF 仍挂；收绳新增 12 条测试（离开 0.2 秒、停留保持、拖动/菜单按住保持、探头 2.15 秒且到点即收、空绳当帧收、停留区包含菜单栏与绳带和卡片、卡片两旁/卡片间空隙/绳子下方不算）。原「不回访达图标与远程地址」用例改成真实文件并保留远程断言。全量 166 项通过。
+- 新增 6 条剪贴板测试：重复复制会有确认回调、同一次截图两路进来保持安静、轮询能看到连续两次快速复制且停止后不再收、读到一半被替换的那张不丢、GIF/BMP/HEIC/AVIF 等格式都能认、失效或畸形 `fileURL` 回退到位图；另加 3 条盯复制文字带 TIFF 预览不挂图、嵌图标记与纯 TIFF 仍挂；收绳新增 12 条测试（离开 0.2 秒、停留保持、拖动/菜单按住保持、探头 1.5 秒且到点即收、空绳当帧收、停留区包含菜单栏与绳带和卡片、卡片两旁/卡片间空隙/绳子下方不算）。原「不回访达图标与远程地址」用例改成真实文件并保留远程断言。全量 166 项通过。
 - 接收端新回调 `onDuplicate`；`Line.acknowledgeDuplicate()` 负责放绳子与响声。`ClipboardWatcher` 的 `check()` 与 `didReadItems` 供测试直接驱动，不依赖真实剪贴板与睡等。收绳规则抽到 `RetractPolicy` / `KeepZone`（`Sources/Tendedero/Retract.swift`），`tick()` 只负责把当前状态喂给它。
 
 ### English
 
 Four gaps in the clipboard intake are closed, retraction is now "down fast, up fast", and copying text no longer reads as a picture. macOS only, 0.3.7; Windows is unchanged at 0.2.9.
 
-Retraction: the line now tucks up within **0.2 s** (was 0.5 s) once the pointer is off it — after hovering the top edge and leaving, after resting on the line and leaving, and after clicking or previewing a photo and moving away. A new capture's automatic peek drops from 2.5 s to **2.15 s** and ends on the very frame it expires, with no extra 0.5 s grace; touching the line cancels the rest of the peek immediately. The area that counts as "on the line" shrinks from the full width top 210 px band to the menu bar, the rope strip and the cards themselves (12 pt margin), so a pointer parked on a browser toolbar beside the cards no longer holds the line open.
+Retraction: the line now tucks up within **0.2 s** (was 0.5 s) once the pointer is off it — after hovering the top edge and leaving, after resting on the line and leaving, and after clicking or previewing a photo and moving away. A new capture's automatic peek drops from 2.5 s to **1.5 s** (first 2.15 s, shortened to 1.5 s after trying it) and ends on the very frame it expires, with no extra 0.5 s grace; touching the line cancels the rest of the peek immediately. The area that counts as "on the line" shrinks from the full width top 210 px band to the menu bar, the rope strip and the cards themselves (12 pt margin), so a pointer parked on a browser toolbar beside the cards no longer holds the line open.
+
+A new top-level menu item **Hang quietly** does the opposite: when ticked, a new capture hangs without pulling the line down. It replaces the old "When something new hangs" item that sat inside the "Bring the line down" submenu.
 
 Text copies: some office suites attach a TIFF rendering of copied rich text. A TIFF that comes with text and whose HTML/RTF carries no `<img>` / `\pict` / `data:image` marker is now treated as that preview and ignored (with a log line). Dedicated bitmap types, TIFF alone and HTML/RTF with an embedded picture are still accepted.
 

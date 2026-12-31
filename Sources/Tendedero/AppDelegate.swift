@@ -1026,6 +1026,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clipboard.toolTip = L("Images you copy hang on the line too")
         menu.addItem(clipboard)
 
+        // The opposite switch to "something new shows itself": on, a new
+        // capture goes on the line without pulling it down.
+        let quiet = ClosureMenuItem(L("Hang quietly")) { [weak self] in
+            AppDelegate.peeksAtNew.toggle()
+            self?.refresh()
+        }
+        quiet.state = Self.peeksAtNew ? .off : .on
+        quiet.toolTip = L("New images hang without the line dropping down")
+        menu.addItem(quiet)
+
         let bringDown = NSMenuItem(title: L("Bring the line down"), action: nil, keyEquivalent: "")
         let options = NSMenu()
         let hover = ClosureMenuItem(L("When the pointer rests in the menu bar")) {
@@ -1048,11 +1058,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // No point choosing a key if the pointer alone is not allowed in.
         keyItem.isEnabled = Self.opensFromMenuBar
         options.addItem(keyItem)
-        let peek = ClosureMenuItem(L("When something new hangs")) {
-            AppDelegate.peeksAtNew.toggle()
-        }
-        peek.state = Self.peeksAtNew ? .on : .off
-        options.addItem(peek)
         let fullScreen = ClosureMenuItem(L("Over full screen apps")) { [weak self] in
             FullScreen.showLineOver.toggle()
             self?.refresh()

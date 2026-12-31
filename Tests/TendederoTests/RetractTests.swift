@@ -30,8 +30,9 @@ final class RetractTests: XCTestCase {
 
     // MARK: Capture peek
 
-    /// A new capture peeks on its own, but no longer than a couple of seconds.
+    /// A new capture peeks on its own, for 1.5 s since 0.3.7 (was 2.15 s).
     func testPeekIsBounded() {
+        XCTAssertEqual(RetractPolicy.peekDuration, 1.5, accuracy: 0.001)
         XCTAssertLessThanOrEqual(RetractPolicy.peekDuration, 2.2)
         XCTAssertGreaterThanOrEqual(RetractPolicy.peekDuration, 1.5)
     }

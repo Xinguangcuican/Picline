@@ -14,8 +14,10 @@ enum RetractPolicy {
     /// How long a new capture shows itself when the pointer is elsewhere.
     /// The same clock used for leaving starts at the same moment, so once a
     /// peek ends with the pointer still away the line goes on that very frame
-    /// instead of waiting out another grace period.
-    static let peekDuration: TimeInterval = 2.15
+    /// instead of waiting out another grace period. Shortened from 2.15 s to
+    /// 1.5 s in 0.3.7: long enough to notice a picture arrived, short enough
+    /// not to get in the way.
+    static let peekDuration: TimeInterval = 1.5
 
     enum Decision: Equatable {
         case stay

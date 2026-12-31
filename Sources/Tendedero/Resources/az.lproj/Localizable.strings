@@ -40,9 +40,10 @@
 "Large" = "Böyük";
 "Bring the line down" = "İpi endir";
 "When the pointer rests in the menu bar" = "Göstərici menyu panelində dayananda";
-"When something new hangs" = "Yeni bir şey asılanda";
 "Over full screen apps" = "Tam ekran proqramların üzərində";
 "Hang copied images" = "Kopyalanmış şəkilləri as";
+"Hang quietly" = "Səssizcə as";
+"New images hang without the line dropping down" = "Yeni şəkillər asılır, ip aşağı düşmür";
 "Images you copy hang on the line too" = "Kopyaladığınız şəkillər də ipdən asılır";
 "Picline, hanging copied images" = "Picline, kopyalanmış şəkilləri asır";
 "The line is empty" = "İp boşdur";
