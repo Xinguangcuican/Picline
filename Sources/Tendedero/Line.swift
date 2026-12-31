@@ -286,6 +286,12 @@ final class Line: ObservableObject {
         items[i].flying = false
     }
 
+    /// A capture matched a card already on the line. Nothing new hangs, but
+    /// the same sound tells the user the picture did arrive.
+    func acknowledgeDuplicate() {
+        play("Tink", volume: 0.35)
+    }
+
     /// Called just before a photo starts falling, so the fall can be drawn
     /// over the whole screen.
     var onFall: ((Pegged) -> Void)?

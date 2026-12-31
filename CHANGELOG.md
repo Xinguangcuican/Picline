@@ -1,3 +1,30 @@
+## 0.3.7 — 2026-12-31
+
+剪贴板收图这一路的四处漏接，全部补上。仅 macOS：0.3.7，Windows 未动，仍是 0.2.9。
+
+### 修复
+
+- **重复内容不再没有声音也没有卡片。** 同一张画面连截两次、同一张图再复制一次，之前按像素去重直接吞掉，不响、不提示、卡片也不多一张，看上去就是「截图没挂上」。现在仍然只留一张卡（同一张图从目录和剪贴板两边进来不会挂两份），但会把绳子放下来并播「Tink」，让你知道这张图到了、已经在绳上。同一次截图的目录和剪贴板两路在 2 秒内先后到达时仍然安静，不会连响两声。
+- **更多位图格式能认了。** 剪贴板只认 PNG、TIFF、JPEG、WebP，HEIC、HEIF、GIF、BMP、AVIF 都不认，文件通道的扩展名表却早就有它们。两边现在对齐：五个体裁都补进位图识别，文件后缀表补上 `avif`。
+- **轮询不再 0.5 秒才看一次。** 间隔缩到 0.15 秒，空转时只读 `changeCount` 这个整数，不碰剪贴板内容。一轮读到一半又有新图写进来时，原本会整批丢掉；现在先把读到的快照交出去，再在 0.05 秒后立刻补读新的那张（重复的由像素去重合掉），两次快速复制不再只留下第二张。
+- **`fileURL` 不再短路位图兜底。** 粘贴板项里带 `fileURL` 但地址解析不成（路径里有未转义空格、不是 URL），或指向的文件根本没有/后缀不是图片时，之前直接当没有，连旁边的位图一起放弃。现在只有「真实存在的非图片文件」（访达复制 PDF 带出的图标）才继续跳过；解析失败或不存在的路径会回退到位图。远程地址（http 等）仍按文件引用跳过。
+
+### 说明
+
+- 新增 6 条测试：重复复制会有确认回调、同一次截图两路进来保持安静、轮询能看到连续两次快速复制且停止后不再收、读到一半被替换的那张不丢、GIF/BMP/HEIC/AVIF 等格式都能认、失效或畸形 `fileURL` 回退到位图；原「不回访达图标与远程地址」用例改成真实文件并保留远程断言。全量 151 项通过。
+- 接收端新回调 `onDuplicate`；`Line.acknowledgeDuplicate()` 负责放绳子与响声。`ClipboardWatcher` 的 `check()` 与 `didReadItems` 供测试直接驱动，不依赖真实剪贴板与睡等。
+
+### English
+
+Four gaps in the clipboard intake are closed. macOS only, 0.3.7; Windows is unchanged at 0.2.9.
+
+- **Repeating the same picture is no longer silent.** Copying or capturing identical pixels used to be dropped by deduplication with no sound and no card. A single card is still kept — the same shot coming from a watched folder and the clipboard does not hang twice — but the line now comes down and plays the hang sound, unless both channels report the same capture within two seconds.
+- **More bitmap formats.** HEIC, HEIF, GIF, BMP and AVIF are read from the pasteboard, matching the file-extension list, which gains `avif`.
+- **Faster, lossless polling.** The tick is 0.15 s and only reads `changeCount` when unchanged. A snapshot replaced mid-read is delivered instead of discarded, and the newer content is read again 50 ms later.
+- **`fileURL` no longer vetoes the bitmap.** Only an existing non-image file (the Finder icon case) still skips; an unparseable or expired path falls back to the bitmap representation. Remote URLs are still ignored.
+
+Six test cases were added (151 in total, all passing).
+
 ## 0.3.6 — 2026-12-31
 
 卡片角上的按钮换了位置，长按预览取消。两端一起：macOS 0.3.6，Windows 0.2.9。

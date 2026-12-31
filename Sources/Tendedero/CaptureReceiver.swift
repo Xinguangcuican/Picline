@@ -55,6 +55,9 @@ struct ReceivedCapture {
     let isUpdate: Bool
     /// Rebind an existing card without treating recovery as a new capture.
     var replacingURL: URL? = nil
+    /// True when the pixels matched a card already on the line, so the
+    /// producer can acknowledge the copy instead of staying silent.
+    var isDuplicate: Bool = false
 }
 
 struct CaptureFileVersion: Equatable {
@@ -82,8 +85,12 @@ struct CaptureFileVersion: Equatable {
 
 @MainActor
 final class CaptureReceiver {
-    nonisolated static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "webp", "bmp"]
+    nonisolated static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "webp", "bmp", "avif"]
     nonisolated static let maxBytes = 64 * 1024 * 1024
+    /// A duplicate arriving on another channel shortly after the first is the
+    /// same capture (a screenshot tool saves a file and copies it at once), so
+    /// it stays quiet. Anything else is an explicit action and is acknowledged.
+    nonisolated private static let crossChannelWindow: TimeInterval = 2
     /// Nil in the app, so the folder is read again for every picture: the
     /// user can point it somewhere else, or the drive it lived on can go away.
     /// Tests pass a folder to keep their work off the real one.
@@ -92,6 +99,7 @@ final class CaptureReceiver {
     private let isPresent: (URL) -> Bool
     private let currentURLs: () -> [URL]
     private let onCapture: (ReceivedCapture) -> Void
+    private let onDuplicate: (URL) -> Void
     private let onRemove: (URL) -> Void
     private let worker = DispatchQueue(label: "picline.receiver", qos: .userInitiated)
     private enum Work {
@@ -106,17 +114,23 @@ final class CaptureReceiver {
         var destination: URL
         var fingerprint: String?
         var version: CaptureFileVersion?
+        /// Which producer created this card, to tell one capture reported by
+        /// two channels apart from a second, deliberate copy.
+        var source: CaptureInput.Source?
+        var created: Date = Date()
     }
     private var records: [Record] = []
 
     init(inbox: URL? = nil, isPresent: @escaping (URL) -> Bool,
          currentURLs: @escaping () -> [URL] = { [] },
          onRemove: @escaping (URL) -> Void = { _ in },
+         onDuplicate: @escaping (URL) -> Void = { _ in },
          onCapture: @escaping (ReceivedCapture) -> Void) {
         self.fixedInbox = inbox
         self.isPresent = isPresent
         self.currentURLs = currentURLs
         self.onRemove = onRemove
+        self.onDuplicate = onDuplicate
         self.onCapture = onCapture
     }
 
@@ -213,10 +227,18 @@ final class CaptureReceiver {
         if let fingerprint = prepared.fingerprint,
            let duplicate = records.firstIndex(where: { $0.fingerprint == fingerprint }) {
             if let original { records[duplicate].origins.insert(original) }
+            let duplicateURL = records[duplicate].destination
+            // A second capture of the same pixels is still a capture the user
+            // made: acknowledge it unless the same shot merely reached us on
+            // its other channel a moment after the card appeared.
+            let fresh = Date().timeIntervalSince(records[duplicate].created) < Self.crossChannelWindow
+            let otherChannel = records[duplicate].source.map { $0 != input.source } ?? false
+            let acknowledge = !(fresh && otherChannel)
             if let existing, existing != duplicate {
                 onRemove(records[existing].destination)
                 records.remove(at: existing)
             }
+            if acknowledge { onDuplicate(duplicateURL) }
             return
         }
 
@@ -240,7 +262,7 @@ final class CaptureReceiver {
         if let existing, !isPresent(destination) { records.remove(at: existing); return }
         let update = isPresent(destination)
         var record = Record(origins: [], primaryOrigin: original, destination: destination,
-                            fingerprint: prepared.fingerprint, version: version)
+                            fingerprint: prepared.fingerprint, version: version, source: input.source)
         if let original { record.origins.insert(original) }
         if let existing { records[existing] = record } else { records.append(record) }
         onCapture(ReceivedCapture(url: destination, originalURL: original,

@@ -34,7 +34,7 @@ Two platforms, the same set of gestures:
 | | macOS | Windows |
 | --- | --- | --- |
 | Lives in | Menu bar icon + a line at the top of the screen | Tray icon + a line at the top of the screen |
-| Installs as | `Picline-0.3.6.dmg`, dragged into Applications | A single exe, no installer |
+| Installs as | `Picline-0.3.7.dmg`, dragged into Applications | A single exe, no installer |
 | Add to selection | `Command` | `Ctrl` |
 | Interface languages | 11, switchable | Chinese |
 
@@ -66,8 +66,8 @@ Everything is on the [Releases](https://github.com/Xinguangcuican/Picline/releas
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| macOS | `Picline-0.3.6.dmg` | Universal binary: Apple silicon and Intel in one package |
-| macOS | `Picline-0.3.6.zip` | Same, for people who prefer a zip |
+| macOS | `Picline-0.3.7.dmg` | Universal binary: Apple silicon and Intel in one package |
+| macOS | `Picline-0.3.7.zip` | Same, for people who prefer a zip |
 | Windows x64 | `Picline-0.2.9-win-x64.exe` | Nearly every 64-bit Windows |
 | Windows ARM64 | `Picline-0.2.9-win-arm64.exe` | Snapdragon laptops and other ARM machines |
 | Windows | `Picline-0.2.9-win.zip` | Both exes and the readme |
@@ -80,7 +80,7 @@ Neither build is code signed. On macOS, allow it once in Privacy & Security. On 
 
 ## Install
 
-1. Open `Picline-0.3.6.dmg` and drag `Picline` into Applications.
+1. Open `Picline-0.3.7.dmg` and drag `Picline` into Applications.
 2. The first launch is blocked by Gatekeeper (no notarisation). Either allow it in System Settings → Privacy & Security, or run:
    `xattr -dr com.apple.quarantine /Applications/Picline.app`
 3. The menu bar icon appears. Tick "Hang copied images" in the menu to start collecting.
@@ -147,7 +147,8 @@ Every item acts on what is picked out: three photos picked and one of them right
 - **Clipboard**: pictures copied by a screenshot tool, from a browser, or image files copied in Finder, with no folder to add. Tick "Hang copied images" to enable.
 - **Watched folders**: menu → "Also watch folders" → "Add Folder…". A screenshot tool's save folder or its temporary folder both work; dated subfolders are watched too.
 - **System screenshots**: "Handle screenshots" points the macOS screenshot tool at the app's own folder and turns off the floating thumbnail; it is restored when you turn the option off or quit.
-- **Duplicates**: matched on decoded pixels and orientation, so the same picture arriving from a folder, the clipboard or two tools hangs once. Cropped, annotated or recompressed counts as different.
+- **Duplicates**: matched on decoded pixels and orientation, so the same picture arriving from a folder, the clipboard or two tools hangs once. Cropped, annotated or recompressed counts as different. **Copying or capturing the same pixels again still brings the line down and plays the hang sound** so you know it arrived (since 0.3.7; the same shot arriving on both folder and clipboard channels within two seconds stays quiet).
+- **Clipboard formats**: PNG, TIFF, JPEG, WebP, HEIC, HEIF, GIF, BMP and AVIF are read from the pasteboard; it is checked every 0.15 s, and a snapshot replaced mid-read is still delivered (since 0.3.7).
 
 ## Where pictures are kept
 
@@ -182,7 +183,7 @@ swift scripts/check-strings.swift   # 83 strings × 11 languages
 
 The Windows half has a repository of its own — [`Xinguangcuican/Picline-Windows`](https://github.com/Xinguangcuican/Picline-Windows) — where its history can be read on its own and where the Windows builds get their own releases. `windows/` here is a mirror of it.
 
-The two version numbers move independently: macOS is on **0.3.6**, Windows on **0.2.9**. Both moved this time for the same corner buttons: a preview button at the top left, the cross at the top right, and both lift with a deeper shadow under the pointer. On the Mac, press-and-hold preview is gone; double click still opens as before. Windows already previewed with a double click. The last release where both moved was 0.3.4 / 0.2.8, for dragging a photo sideways to another slot.
+The two version numbers move independently: macOS is on **0.3.7**, Windows on **0.2.9**. This release only touches clipboard intake on the Mac (duplicate pixels acknowledged, more formats, faster lossless polling, `fileURL` bitmap fallback). The last release where both moved was 0.3.6 / 0.2.9, for the corner buttons.
 
 ## Install
 
@@ -279,6 +280,7 @@ The two builds are aligned item by item, but some gestures are native to one pla
 
 The full history is in [`CHANGELOG.md`](CHANGELOG.md) (Chinese).
 
+- **0.3.7 — 2026-12-31 (macOS only, Windows stays 0.2.9)** Four clipboard intake gaps closed: **repeated pixels are acknowledged** instead of silently swallowed (still one card; the line comes down and plays the hang sound, while the same shot arriving from folder and clipboard within two seconds stays quiet); **HEIC / HEIF / GIF / BMP / AVIF** bitmaps are accepted; polling drops from 0.5 s to **0.15 s** and a snapshot replaced mid-read is delivered with an immediate re-read; **`fileURL` falls back to the bitmap** when it does not parse or the file is gone (existing non-image files and remote URLs are still skipped).
 - **0.3.6 — 2026-12-31 (macOS) / 0.2.9 (Windows)** The card's corner buttons moved: the top-left corner is now a **preview button** (an eye that opens Quick Look with one click, no need to pick the photo first), and the **cross moved to the top right**. Both buttons lift a little and deepen their shadow under the pointer. On the Mac, **press-and-hold preview is gone** (trackpad force click stays, so does middle-click Markup), and **double click still opens** the photo. Windows moves to 0.2.9 with the same corner buttons; double-click preview is unchanged.
 - **0.3.5 — 2026-12-13 (macOS only, Windows stays 0.2.8)** Fixes the line refusing to come down from the top of the screen. Coming down has to pass a check that the screen has no Mission Control overview on it, and that check only looked at window size: does the Dock own a window covering 90% of a display? On macOS 15.7 it always does — a standing backdrop at level 20, named "Dock" — so the check was true for good. Hovering did nothing, and the menu item or `⌃M` pulled the line down only to have it retracted on the next frame. The level is now part of the test: only windows between levels 0 and 19 count, which is what the overview actually adds, one per display. Introduced in 0.3.2; 0.3.2–0.3.4 are all affected.
 - **0.3.4 — 2026-11-19 (macOS) / 0.2.8 (Windows)** Photos on the line can be dragged sideways into another slot: the one under the pointer follows it, the others step aside, and the order is remembered. There is one rule — while the pointer is still over the line it is moving a photo; only once the pointer leaves is it a drag to another app. So sending one to a chat works exactly as before, and the photo stays on the line, ready to be sent to the next person too. A picked group moves together. Windows moves to 0.2.8.
@@ -322,6 +324,7 @@ Tendedero (Alejandro Buján, MIT)
       ├─ 0.3.4 (new: drag a photo sideways to another slot; over the line it moves, off the line it is dragged away)
       ├─ 0.3.5 (fix: the line would not come down from the top — the overview test now reads the window level, so the Dock's standing backdrop no longer counts)
       ├─ 0.3.6 (change: preview button at the top left, cross moved to the top right, hover shadows; press-and-hold preview removed, double click kept)
+      ├─ 0.3.7 (fix: clipboard duplicate pixels acknowledged, HEIC/GIF/BMP/AVIF formats, faster polling with re-read, fileURL bitmap fallback)
       │
       └─ Picline for Windows: 0.1.0 → 0.2.9 (20th build)
             Rust + Win32, its own repository, the same gestures as macOS; 0.2.9 is the Windows half of 0.3.6

@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import XCTest
 @testable import Tendedero
 
@@ -242,15 +243,176 @@ final class CaptureIntakeTests: XCTestCase {
         XCTAssertLessThan(pixel.blueComponent, 0.01)
     }
 
-    func testClipboardDoesNotReceiveFileIconsOrRemoteFileURLs() {
-        for raw in [directory.appendingPathComponent("document.pdf").absoluteString,
-                    directory.appendingPathComponent("notes.txt").absoluteString,
-                    "https://example.com/image.png", "not a URL"] {
+    func testClipboardDoesNotReceiveFileIconsOrRemoteFileURLs() throws {
+        // Finder publishes the document's icon bitmap beside the file URL.
+        // The document itself exists, so the icon must not become a card.
+        for name in ["document.pdf", "notes.txt"] {
+            let file = directory.appendingPathComponent(name)
+            try Data("x".utf8).write(to: file)
+            let item = NSPasteboardItem()
+            item.setString(file.absoluteString, forType: .fileURL)
+            item.setData(image(type: .tiff), forType: .tiff)
+            XCTAssertTrue(ClipboardWatcher.inputs(from: [item]).isEmpty, name)
+        }
+        // A file URL slot holding a remote address is a reference, not a picture.
+        let remote = NSPasteboardItem()
+        remote.setString("https://example.com/image.png", forType: .fileURL)
+        remote.setData(image(type: .tiff), forType: .tiff)
+        XCTAssertTrue(ClipboardWatcher.inputs(from: [remote]).isEmpty)
+    }
+
+    func testUnparseableOrExpiredFileURLStillFallsBackToBitmap() throws {
+        let missing = directory.appendingPathComponent("vanished/export.tmp")
+        for raw in [missing.absoluteString, "not a URL"] {
             let item = NSPasteboardItem()
             item.setString(raw, forType: .fileURL)
-            item.setData(image(type: .tiff), forType: .tiff)
-            XCTAssertTrue(ClipboardWatcher.inputs(from: [item]).isEmpty, raw)
+            item.setData(image(), forType: .png)
+            let inputs = ClipboardWatcher.inputs(from: [item])
+            XCTAssertEqual(inputs.count, 1, raw)
+            if case let .image(data)? = inputs.first?.payload {
+                XCTAssertEqual(data, image(), raw)
+            } else { XCTFail("expected bitmap fallback for \(raw)") }
         }
+        // A missing image file keeps the file-first path with bitmap fallback.
+        let photo = directory.appendingPathComponent("gone/photo.png")
+        let item = NSPasteboardItem()
+        item.setString(photo.absoluteString, forType: .fileURL)
+        item.setData(image(type: .tiff), forType: .tiff)
+        let inputs = ClipboardWatcher.inputs(from: [item])
+        XCTAssertEqual(inputs.count, 1)
+        if case let .file(url, storage)? = inputs.first?.payload {
+            XCTAssertEqual(url, photo.standardizedFileURL)
+            XCTAssertEqual(storage, .copy)
+            XCTAssertNotNil(inputs.first?.fallbackImage)
+        } else { XCTFail("expected file input with fallback") }
+    }
+
+    func testEveryCommonBitmapFormatIsAccepted() throws {
+        // Formats AppKit can encode directly.
+        for type in [NSBitmapImageRep.FileType.gif, .bmp, .jpeg, .png] {
+            let item = NSPasteboardItem()
+            item.setData(image(type: type), forType: .init(UTTypeFromExtension(type)))
+            let inputs = ClipboardWatcher.inputs(from: [item])
+            XCTAssertEqual(inputs.count, 1, "\(type)")
+            if case .image? = inputs.first?.payload {} else { XCTFail("not an image for \(type)") }
+        }
+        // HEIC and AVIF come from ImageIO.
+        for identifier in ["public.heic", "public.avif", "com.compuserve.gif", "com.microsoft.bmp"] {
+            guard let data = encodeImage(as: identifier) else { continue }
+            let item = NSPasteboardItem()
+            item.setData(data, forType: .init(identifier))
+            XCTAssertEqual(ClipboardWatcher.inputs(from: [item]).count, 1, identifier)
+        }
+    }
+
+    private func UTTypeFromExtension(_ type: NSBitmapImageRep.FileType) -> String {
+        switch type {
+        case .gif: return "com.compuserve.gif"
+        case .bmp: return "com.microsoft.bmp"
+        case .jpeg: return "public.jpeg"
+        case .tiff: return "public.tiff"
+        default: return "public.png"
+        }
+    }
+
+    private func encodeImage(as identifier: String) -> Data? {
+        guard let rep = NSBitmapImageRep(data: image(type: .png)), let cg = rep.cgImage else { return nil }
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(out, identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, cg, nil)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return out as Data
+    }
+
+    func testRepeatedClipboardCopyOfSamePixelsAcknowledgesInsteadOfSilence() async throws {
+        var visible: Set<URL> = []
+        var captures: [ReceivedCapture] = []
+        var duplicates: [URL] = []
+        let receiver = CaptureReceiver(inbox: directory.appendingPathComponent("inbox"),
+                                       isPresent: { visible.contains($0) }, onRemove: { _ in },
+                                       onDuplicate: { duplicates.append($0) }, onCapture: {
+            visible.insert($0.url); captures.append($0)
+        })
+        receiver.receive(CaptureInput(payload: .image(image()), source: .clipboard))
+        await eventually { !receiver.isProcessing }
+        receiver.receive(CaptureInput(payload: .image(image()), source: .clipboard))
+        await eventually { !receiver.isProcessing }
+        XCTAssertEqual(captures.count, 1)
+        XCTAssertEqual(duplicates, [captures.first?.url])
+        // A different picture still hangs a second card.
+        receiver.receive(CaptureInput(payload: .image(image(.blue)), source: .clipboard))
+        await eventually { !receiver.isProcessing }
+        XCTAssertEqual(captures.count, 2)
+        XCTAssertEqual(duplicates.count, 1)
+    }
+
+    func testSameShotOnTwoChannelsStaysQuiet() async throws {
+        let file = directory.appendingPathComponent("shottr.png")
+        try image().write(to: file)
+        var visible: Set<URL> = []
+        var duplicates: [URL] = []
+        var captures: [ReceivedCapture] = []
+        let receiver = CaptureReceiver(inbox: directory.appendingPathComponent("inbox"),
+                                       isPresent: { visible.contains($0) }, onRemove: { _ in },
+                                       onDuplicate: { duplicates.append($0) }, onCapture: {
+            visible.insert($0.url); captures.append($0)
+        })
+        receiver.receive(CaptureInput(payload: .file(file, .copy), source: .clipboard))
+        await eventually { !receiver.isProcessing }
+        receiver.receive(CaptureInput(payload: .file(file, .reference), source: .folder))
+        await eventually { !receiver.isProcessing }
+        XCTAssertEqual(captures.count, 1)
+        XCTAssertTrue(duplicates.isEmpty)
+    }
+
+    func testPollingSeesQuickSuccessiveCopiesAndStopsWhenStopped() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        var inputs: [CaptureInput] = []
+        let watcher = ClipboardWatcher(pasteboard: pasteboard, onCapture: { inputs.append($0) })
+        watcher.start()
+        defer { watcher.stop() }
+        func write(_ color: NSColor) {
+            let item = NSPasteboardItem()
+            item.setData(image(color), forType: .png)
+            pasteboard.clearContents()
+            pasteboard.writeObjects([item])
+        }
+        write(.red)
+        await eventually { inputs.count == 1 }
+        // A second copy immediately after the first must still arrive.
+        write(.blue)
+        await eventually { inputs.count == 2 }
+        watcher.stop()
+        write(.red)
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(inputs.count, 2)
+    }
+
+    func testCopyLandingDuringReadIsNotDropped() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        var inputs: [CaptureInput] = []
+        let watcher = ClipboardWatcher(pasteboard: pasteboard, onCapture: { inputs.append($0) })
+        func write(_ color: NSColor) {
+            let item = NSPasteboardItem()
+            item.setData(image(color), forType: .png)
+            pasteboard.clearContents()
+            pasteboard.writeObjects([item])
+        }
+        write(.red)
+        watcher.start()
+        defer { watcher.stop() }
+        // Start() snapshots the current count, so stage a first change and
+        // let the read hook stage a second one while items are being read.
+        watcher.didReadItems = { [weak watcher] in
+            watcher?.didReadItems = nil
+            write(.red)
+        }
+        write(.blue)
+        watcher.check()
+        await eventually { inputs.count == 2 }
+        if case let .image(data)? = inputs.first?.payload {
+            XCTAssertEqual(data, image(.blue))
+        } else { XCTFail("first snapshot was not delivered") }
     }
 
     func testInvalidClipboardFallbackCannotCreateACard() async {

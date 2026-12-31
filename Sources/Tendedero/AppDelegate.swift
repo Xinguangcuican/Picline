@@ -96,6 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         isPresent: { [weak self] url in self?.line.items.contains { $0.url == url && !$0.falling } ?? false },
         currentURLs: { [weak self] in self?.line.items.filter { !$0.falling }.map(\.url) ?? [] },
         onRemove: { [weak self] in self?.line.removeDuplicateOrMissingFile($0) },
+        onDuplicate: { [weak self] url in
+            guard let self, self.line.items.contains(where: { $0.url == url && !$0.falling }) else { return }
+            self.comeDown(on: nil)
+            self.line.acknowledgeDuplicate()
+        },
         onCapture: { [weak self] capture in
             guard let self else { return }
             if let previous = capture.replacingURL {
